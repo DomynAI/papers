@@ -1,0 +1,49 @@
+{# The table as uploaded. Every other surface shows what the pipeline derived from
+   the data; this shows the data, so a reviewer can check a rule against the thing
+   it constrains rather than against a description of it. #}
+{% macro snapshot_table(snap, note='') %}
+  {% if snap.missing %}
+    <div class="empty">
+      <div class="empty__copy">The canonical table for this run is not on disk, so there is
+      nothing to show. It is written by stage 0.</div>
+    </div>
+  {% else %}
+    <div style="display:flex;flex-direction:column;gap:11px">
+      <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
+        <span class="meta">first {{ snap.rows | length }} of
+          {{ '{:,}'.format(snap.n_rows) }} rows · {{ snap.headers | length }} columns</span>
+        {% if snap.highlight %}
+          <span class="meta" style="color:var(--judgment)">highlighted:
+            {{ snap.highlight | join(', ') }}</span>
+        {% endif %}
+        {% if note %}<span class="meta">{{ note }}</span>{% endif %}
+      </div>
+      <div class="snapshot-scroll">
+        <table class="dep-table snapshot-table">
+          <thead>
+            <tr>
+              <th class="snapshot-table__rownum">Row</th>
+              {% for header in snap.headers %}
+                <th class="{{ 'snapshot-table__col--highlight' if header in snap.highlight }}">
+                  {{ header }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in snap.rows %}
+              <tr>
+                <td class="snapshot-table__rownum">{{ row.row_id }}</td>
+                {% for cell in row.cells %}
+                  <td class="{{ 'snapshot-table__col--highlight' if cell.highlight }}
+                             {{ 'snapshot-table__cell--null' if cell.null }}">{{ cell.value }}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="caution">A snapshot is the first rows in file order, not a sample. It shows
+      what the data looks like, never what is true of the whole table.</div>
+    </div>
+  {% endif %}
+{% endmacro %}

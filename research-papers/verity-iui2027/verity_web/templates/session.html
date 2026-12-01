@@ -1,0 +1,315 @@
+{% extends 'base.html' %}
+{% import '_partials/primitives.html' as p %}
+{% block title %}VERITY — review session{% endblock %}
+
+{# Concept 1e. Author a rule in conversation: you say what you want, the assistant
+   drafts an executable form, you iterate. The hard split is load-bearing —
+   language moves the work along on the left, and only the artefact pane on the
+   right commits it. If a draft is wrong, every field in that pane is editable. #}
+{% block body %}
+<div class="frame" data-run="{{ run_id }}" data-rule="{{ candidate.rule_id if candidate else '' }}">
+  {% include '_partials/frame_header.html' %}
+
+  <div class="frame__body">
+
+    {# ── Transcript ───────────────────────────────────────────────────── #}
+    <section class="transcript" aria-label="Review session">
+      <div class="transcript__head">
+        <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;min-width:0">
+          <span style="font-family:var(--serif);font-size:17px">Review session</span>
+          <span class="meta">{{ ws.table_name }}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          {% if not new %}
+            <a class="btn" href="{{ url_for('session', run_id=run_id, rule='new') }}">Add a rule…</a>
+          {% endif %}
+          <form method="post" action="{{ url_for('session_clear', run_id=run_id) }}">
+            <button class="btn" type="submit"
+                    title="Starts the transcript again. Verdicts, drafts, and previews are kept.">
+              Clear</button>
+          </form>
+          <span class="meta">{{ n_events }} recorded</span>
+        </div>
+      </div>
+
+      {# Pick what the conversation is about. Nothing is attached until you choose,
+         so a session no longer opens on whatever the ledger last showed. #}
+      <div class="session-picker">
+        <form method="get" action="{{ url_for('session', run_id=run_id) }}">
+          <label class="field-key" for="rule-pick">Talking about</label>
+          <select class="input input--mono" id="rule-pick" name="rule"
+                  onchange="this.form.submit()">
+            <option value="">— nothing yet, pick a rule —</option>
+            {% for g in pick_groups %}
+              <optgroup label="{{ g }}">
+                {% for p in pickable if p.group == g %}
+                  <option value="{{ p.rule_id }}" {{ 'selected' if p.rule_id == focus_id }}>
+                    {{ p.rule_id }} · {{ p.label }}</option>
+                {% endfor %}
+              </optgroup>
+            {% endfor %}
+          </select>
+          <noscript><button class="btn" type="submit">Go</button></noscript>
+        </form>
+      </div>
+
+      <div class="transcript__body" id="transcript">
+        {% for t in turns %}
+          <div class="turn {{ 'turn--assistant' if t.is_assistant else 'turn--reviewer' }}">
+            <div class="turn__who {{ 'turn__who--assistant' if t.is_assistant }}">
+              {{ t.who }}{% if t.meta %} <span style="color:var(--faint)">· {{ t.meta }}</span>{% endif %}
+            </div>
+            <div class="turn__text">{{ t.text }}</div>
+            {% for fact in t.facts %}
+              <div class="turn__fact">{{ fact }}</div>
+            {% endfor %}
+            {% if t.caution %}
+              <div class="caution caution--ruled" style="font-size:14px">{{ t.caution }}</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+
+      {# ── Composer: this is the chat. It posts to the same endpoint the
+           authoring pane posts to, so a request means the same thing either way. #}
+      <div class="transcript__foot">
+        {% if state.sealed %}
+          <span class="meta">sealed — read-only. Reopen the pack to author again.</span>
+        {% else %}
+          <form method="post" id="composer"
+                action="{{ url_for('author_draft', run_id=run_id, rule_id=draft_rule_id) }}">
+            <input type="hidden" name="redirect_to" value="session">
+            {% if new %}
+              <input type="hidden" name="table" value="{{ ws.table_id }}">
+            {% endif %}
+            {# Naming the target is not decoration. Whatever is typed here is sent as
+               a revision *of this rule*, so a reviewer who means a different rule
+               entirely gets it folded into this one — with its columns kept. #}
+            <label class="field-key" for="request">
+              {% if candidate %}Say what you want changed in {{ candidate.rule_id }}
+              {% elif draft %}Say what you want changed in {{ draft_rule_id }}
+              {% else %}Describe a rule to add{% endif %}
+            </label>
+            {% if not new and candidate %}
+              <div class="composer__target">
+                Editing <strong>{{ candidate.rule_id }}</strong> — {{ candidate.short_nl }}
+                <a href="{{ url_for('session', run_id=run_id, rule='new') }}">Add a separate rule
+                instead →</a>
+              </div>
+            {% endif %}
+            <textarea class="input" id="request" name="request" rows="3"
+                      placeholder="{{ 'e.g. discount_amount must never exceed total_price'
+                                      if new else
+                                      'e.g. tighten the upper bound to 60, or only apply this when status is ACTIVE' }}"
+                      ></textarea>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button class="btn btn--primary" type="submit" data-oracle="Drafting…">Send</button>
+              <span class="meta" data-oracle-note>one oracle call · the reply is a draft, not a
+                commitment</span>
+            </div>
+          </form>
+
+          {% if suggestions %}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <span class="field-key">Try</span>
+              {% for s in suggestions %}
+                {# Fills the box; never auto-submits. The request that reaches the
+                   assistant is always one the reviewer chose to send. #}
+                <button class="btn" type="button" data-suggest="{{ s }}">{{ s }}</button>
+              {% endfor %}
+            </div>
+          {% endif %}
+
+          {% if chips %}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <span class="field-key">Or</span>
+              {% for chip in chips %}
+                {% if chip.kind == 'link' %}
+                  <a class="btn" href="{{ url_for('inspection', run_id=run_id, rule_id=candidate.rule_id, view=chip.view) }}">{{ chip.label }}</a>
+                {% else %}
+                  <form method="post" action="{{ url_for('verdict', run_id=run_id) }}">
+                    <input type="hidden" name="rule_id" value="{{ candidate.rule_id }}">
+                    <input type="hidden" name="lane" value="{{ lane }}">
+                    <button class="btn" name="action" value="{{ chip.action }}">{{ chip.label }}</button>
+                  </form>
+                {% endif %}
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endif %}
+      </div>
+    </section>
+
+    {# ── Artefact pane: the only thing that commits ───────────────────── #}
+    <aside class="artefact" aria-label="Artefact">
+      <div class="authoring__head">
+        <div class="eyebrow">Artefact</div>
+        {% if candidate or draft %}{{ p.state_badge(rule_state) }}{% endif %}
+      </div>
+
+      {% if candidate %}
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <div class="detail__idline">
+            <span>{{ candidate.rule_id }}</span><span>·</span>
+            <span>{{ candidate.display_family }}</span><span>·</span>
+            <span style="color:var(--judgment)">{{ lane_labels[lane] | lower }}</span>
+          </div>
+          <div style="font-family:var(--serif);font-size:19px;line-height:1.4;color:var(--ink)">
+            {{ draft.natural_language if draft and draft.natural_language else candidate.natural_language }}
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">{{ p.agreement(candidate.stability) }}</div>
+        </div>
+      {% elif new %}
+        <div style="font-family:var(--serif);font-size:19px;line-height:1.4;color:var(--muted)">
+          {{ draft.natural_language if draft and draft.natural_language
+             else 'No rule drafted yet. Describe one on the left.' }}
+        </div>
+      {% endif %}
+
+      {% if diff %}
+        {# Direct editing, always available: if the assistant drafted something you
+           dislike, change it here. Editing a field rewrites the predicate, so what
+           you see and what the engine runs cannot diverge. #}
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <div class="eyebrow">Structured form · revision {{ draft.version }}</div>
+          <div class="sdiff">
+            {% for row in diff.rows %}
+              {% if row.settable %}
+                <form method="post" class="sdiff__row {{ 'sdiff__row--changed' if row.changed }}"
+                      action="{{ url_for('author_edit', run_id=run_id, rule_id=draft_rule_id) }}">
+                  <input type="hidden" name="redirect_to" value="session">
+                  <span class="sdiff__key field-key">{{ row.key }}</span>
+                  {% if row.old %}<span class="sdiff__old">{{ row.old }}</span>{% endif %}
+                  <span class="sdiff__new">
+                    <input type="hidden" name="field" value="{{ row.key }}">
+                    <input class="input input--mono" name="value" value="{{ row.new or '' }}"
+                           placeholder="—" aria-label="{{ row.key }}">
+                  </span>
+                  <button class="btn" type="submit">Set</button>
+                </form>
+              {% else %}
+                {# Read from the predicate, so it can only be changed there. #}
+                <div class="sdiff__row sdiff__row--derived {{ 'sdiff__row--changed' if row.changed }}">
+                  <span class="sdiff__key field-key">{{ row.key }}</span>
+                  {% if row.old %}<span class="sdiff__old">{{ row.old }}</span>{% endif %}
+                  <span class="sdiff__new sdiff__derived">{{ row.new or '—' }}</span>
+                  <span class="meta" title="Follows the predicate and the assistant's draft — not set here">derived</span>
+                </div>
+              {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+
+        <form method="post" action="{{ url_for('author_edit', run_id=run_id, rule_id=draft_rule_id) }}"
+              style="display:flex;flex-direction:column;gap:8px">
+          <input type="hidden" name="redirect_to" value="session">
+          <input type="hidden" name="field" value="predicate">
+          <label class="field-key" for="predicate">Predicate — edit directly</label>
+          <textarea class="input" id="predicate" name="value" rows="3"
+                    style="font-family:var(--mono);font-size:12px">{{ draft.predicate }}</textarea>
+          <button class="btn" type="submit">Revise predicate</button>
+        </form>
+        <div class="caution">Structural changes — columns, scope, negation — have to be made in the
+        predicate itself. Any edit invalidates the preview.</div>
+      {% else %}
+        {{ p.predicate_well(candidate.predicate if candidate else '') }}
+      {% endif %}
+
+      <div style="display:flex;flex-direction:column;gap:9px">
+        <div class="eyebrow">Violation preview</div>
+        {% if preview and (not draft or preview.version == draft.version) and not preview.failed %}
+          <div class="preview-well v-rise">
+            <div style="display:flex;align-items:baseline;gap:9px">
+              <span class="preview-well__count">{{ '{:,}'.format(preview.n_flagged) }}</span>
+              <span class="meta">rows flagged · {{ '%.2f' % preview.pct }}% of
+                {{ '{:,}'.format(preview.n_rows) }}</span>
+            </div>
+            {{ p.sparkline(preview.buckets) }}
+            {% if preview.rows %}
+              <div class="preview-well__rows">{% for row in preview.rows %}{{ row }}
+{% endfor %}</div>
+            {% endif %}
+            <div class="preview-well__prov">executed · snapshot {{ preview.snapshot }} ·
+              predicate rev {{ preview.version }}</div>
+          </div>
+        {% elif preview and preview.failed %}
+          <div class="preview-well">
+            <div class="meta" style="color:var(--judgment)">{{ preview.status }}</div>
+            <div class="preview-well__rows">{{ preview.message }}</div>
+          </div>
+        {% else %}
+          <div class="preview-well">
+            <div class="empty__copy" style="font-size:15px">No result for the current predicate
+            version.</div>
+          </div>
+        {% endif %}
+
+        {% if not state.sealed and (candidate or draft) %}
+          <form method="post"
+                action="{{ url_for('author_preview', run_id=run_id, rule_id=draft_rule_id) }}">
+            <input type="hidden" name="redirect_to" value="session">
+            <button class="btn" type="submit" data-preview>Preview</button>
+          </form>
+        {% endif %}
+        {% for text in cautions %}{{ p.caution(text) }}{% endfor %}
+      </div>
+
+      {# The approve gate: identical rule to the authoring pane, same endpoint. #}
+      <div class="gate">
+        {% if state.sealed %}
+          <span class="meta">sealed — read-only</span>
+        {% elif approved %}
+          <span class="state-badge">reviewer approved{{ ' · unverified' if approved_unverified }}</span>
+          <div class="gate__reason">Approved at revision {{ draft.version }}.
+            {%- if approved_unverified %} No preview stands behind it: the seal records it as
+            approved on judgment alone.{% endif %} Editing any field withdraws it.</div>
+        {% elif draft and preview_current %}
+          <form method="post" action="{{ url_for('author_approve', run_id=run_id, rule_id=draft_rule_id) }}">
+            <input type="hidden" name="redirect_to" value="session">
+            <button class="btn btn--primary" type="submit">Approve executable form</button>
+          </form>
+        {% elif draft and preview_unexecutable %}
+          {# A rule the engine cannot run is unverified, not wrong. Same gate as the
+             authoring pane: the reviewer decides, and the log says there was no
+             preview behind the decision. #}
+          <form method="post" action="{{ url_for('author_approve', run_id=run_id, rule_id=draft_rule_id) }}">
+            <input type="hidden" name="redirect_to" value="session">
+            <button class="btn" type="submit" aria-describedby="gate-why">
+              Approve without a preview</button>
+          </form>
+          <div class="gate__reason" id="gate-why">The engine could not run this predicate against
+          this snapshot: {{ preview.message or preview.status }} Revise it above and preview again,
+          or approve it on your own judgment — the seal will mark it unverified.</div>
+        {% elif draft %}
+          <button class="btn" aria-disabled="true" disabled aria-describedby="gate-why">
+            Approve executable form (blocked)</button>
+          <div class="gate__reason" id="gate-why">Approval is unavailable until a preview has been
+          executed on this predicate version.</div>
+        {% else %}
+          <div class="gate__reason">Nothing is drafted, so there is no executable form to approve.
+          Ask for a change on the left, or edit the predicate directly once a draft exists.</div>
+        {% endif %}
+        {% if draft and not state.sealed %}
+          <form method="post" action="{{ url_for('author_discard', run_id=run_id, rule_id=draft_rule_id) }}">
+            <button class="btn" type="submit">Discard draft</button>
+          </form>
+        {% endif %}
+      </div>
+
+      <div class="artefact__foot">
+        <div class="eyebrow">Pack</div>
+        <div class="meta" style="line-height:1.8">
+          {{ counts.kept }} kept · {{ counts.modified }} modified · {{ counts.added }} added<br>
+          {{ blocking | length }} item{{ '' if blocking|length == 1 else 's' }} blocking the seal
+        </div>
+        {% if state.sealed %}
+          <span class="state-badge">sealed — version {{ state.seal_version }}</span>
+        {% else %}
+          <a class="btn {{ 'btn--primary' if not blocking and n_sealable }}"
+             href="{{ url_for('seal_screen', run_id=run_id) }}">Seal pack…</a>
+        {% endif %}
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}

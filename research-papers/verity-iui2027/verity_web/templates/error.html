@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}VERITY — {{ code }}{% endblock %}
+
+{% block body %}
+<div class="frame" style="height:auto;min-height:320px">
+  <div class="frame__header">
+    <a class="wordmark" href="{{ url_for('run_list') }}" style="border:0;color:var(--ink)">VERITY</a>
+    <span class="meta">{{ code }}</span>
+  </div>
+  <div style="flex:1;padding:38px 42px;display:flex;flex-direction:column;gap:14px">
+    <div class="empty">
+      <div class="empty__copy">{{ message }}</div>
+      <a class="btn" href="{{ url_for('run_list') }}">Back to workspaces</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

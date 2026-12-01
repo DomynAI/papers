@@ -1,0 +1,289 @@
+{% import '_partials/sections.html' as blocks %}
+{# Everything the pipeline knows about one column, stage by stage. Used both as a
+   standalone screen and as the inspection tab beside a rule, so the reviewer's
+   question — "what does the pipeline know about the column this rule constrains?" —
+   has one answer in one place. #}
+
+{% macro dossier(run_id, d) %}
+  {% if not d.present %}
+    <div class="empty">
+      <div class="empty__copy">No profile was recorded for a column named
+      “{{ d.column }}”. It may not exist in this snapshot, or stage 1 has not run.</div>
+      <a class="btn" href="{{ url_for('pipeline_screen', run_id=run_id) }}">Open the pipeline</a>
+    </div>
+  {% else %}
+    <div class="dossier__grid">
+      <div class="dossier__panel">
+        <div class="stage-tag">Stage 1 · profile</div>
+        {{ blocks.kv(d.facts) }}
+
+        <details class="dossier-expander">
+          <summary>Inferred semantic type for {{ d.column }}</summary>
+          <div class="dossier-expander__body">
+            {{ blocks.kv(d.semantic_type_detail) }}
+          </div>
+        </details>
+      </div>
+
+      <div class="dossier__panel">
+        {% if d.spread_svg %}
+          <div class="stage-tag">Stage 1 · distribution</div>
+          {{ d.spread_svg | safe }}
+        {% elif d.top_svg %}
+          <div class="stage-tag">Stage 1 · most frequent values</div>
+          {{ d.top_svg | safe }}
+        {% endif %}
+
+        <div class="stage-tag" style="margin-top:8px">Stage 2 · data health</div>
+        {% if d.flagged_cells %}
+          <div class="kv__row">
+            <span class="kv__k">cells flagged by detectors</span>
+            <span class="kv__v kv__v--adverse">{{ d.flagged_cells }}</span>
+          </div>
+          {% if d.flagged_detectors %}
+            <div class="meta">{{ d.flagged_detectors | join(' · ') }}</div>
+          {% endif %}
+        {% else %}
+          <div class="meta">no cell in this column was flagged</div>
+        {% endif %}
+
+        {% if d.flagged_rows %}
+          <details class="dossier-expander">
+            <summary>Flagged rows and detector votes · {{ d.flagged_rows | length }}</summary>
+            <div class="dossier-expander__body">
+              <div style="overflow-x:auto">
+                <table class="dep-table">
+                  <thead>
+                    <tr><th>Row</th><th>Detectors</th><th>Votes</th><th>High confidence</th><th>High-confidence detectors</th></tr>
+                  </thead>
+                  <tbody>
+                    {% for row in d.flagged_rows %}
+                      <tr>
+                        <td>{{ row.row_id }}</td>
+                        <td>{{ row.detectors }}</td>
+                        <td>{{ row.votes }}</td>
+                        <td>{{ row.high_confidence }}</td>
+                        <td>{{ row.high_conf_detectors }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+              {% if d.flagged_row_samples %}
+                <div class="meta" style="line-height:1.7">Actual flagged row values for {{ d.column }}. The highlighted cell is the current column.</div>
+                <div style="overflow-x:auto">
+                  <table class="dep-table">
+                    <thead>
+                      <tr>
+                        <th>Row</th>
+                        {% for header in d.flagged_row_headers %}
+                          <th class="{{ 'dossier-row-sample__head--highlight' if header == d.column }}">{{ header }}</th>
+                        {% endfor %}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for sample in d.flagged_row_samples %}
+                        <tr>
+                          <td>{{ sample.row_id }}</td>
+                          {% for cell in sample.cells %}
+                            <td class="{{ 'dossier-row-sample__cell--highlight' if cell.highlight }}">{{ cell.value }}</td>
+                          {% endfor %}
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+                {% if d.flagged_row_samples_truncated %}
+                  <div class="meta">showing 12 flagged rows</div>
+                {% endif %}
+              {% endif %}
+            </div>
+          </details>
+        {% endif %}
+
+        <div class="stage-tag" style="margin-top:8px">Stage 3 · role</div>
+        <div class="kv__row">
+          <span class="kv__k">assigned role</span>
+          <span class="kv__v">{{ d.role }}</span>
+        </div>
+        <div class="kv__row">
+          <span class="kv__k">role precedence</span>
+          <span class="kv__v">{{ d.role_precedence }}</span>
+        </div>
+        <div class="kv__row">
+          <span class="kv__k">eligible cells</span>
+          <span class="kv__v">{{ d.role_eligible_cells }}</span>
+        </div>
+        <div class="kv__row">
+          <span class="kv__k">role semantic type</span>
+          <span class="kv__v">{{ d.role_semantic_type }}</span>
+        </div>
+        {% if d.role_rule_types or d.role_criteria or d.role_tied_alternatives or d.role_peers %}
+          <details class="dossier-expander">
+            <summary>Role evidence and applicable error types</summary>
+            <div class="dossier-expander__body">
+              {% if d.role_rule_types %}
+                <div class="meta" style="line-height:1.7">applicable rule types: {{ d.role_rule_types | join(', ') | lower }}</div>
+              {% endif %}
+              {% if d.role_criteria %}
+                <div class="meta" style="line-height:1.7">criteria passed: {{ d.role_criteria | join(' · ') }}</div>
+              {% endif %}
+              {% if d.role_tied_alternatives %}
+                <div class="meta" style="line-height:1.7">tied alternatives: {{ d.role_tied_alternatives | join(', ') }}</div>
+              {% endif %}
+              {% if d.role_peers %}
+                <div class="meta" style="line-height:1.7">other columns with role {{ d.role | lower }}: {{ d.role_peers | join(', ') }}</div>
+              {% endif %}
+            </div>
+          </details>
+        {% endif %}
+      </div>
+
+      {% if d.candidates %}
+        <div class="dossier__panel">
+          <div class="stage-tag">Stage 5–6 · candidates over this column</div>
+          {{ d.lane_svg | safe }}
+          <div class="meta">{{ d.candidates | length }} candidate(s) constrain
+          {{ d.column }}</div>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if d.relationship_groups %}
+      <div style="display:flex;flex-direction:column;gap:11px">
+        <div class="stage-tag">Stage 1 · L1 · mined relationships involving {{ d.column }}</div>
+        {% for group in d.relationship_groups %}
+          <details class="dossier-expander">
+            <summary>{{ group.title }} · {{ group.rows | length }}</summary>
+            <div class="dossier-expander__body">
+              {% if group.summary %}<div class="meta" style="line-height:1.7">{{ group.summary }}</div>{% endif %}
+              <div style="overflow-x:auto">
+                <table class="dep-table">
+                  <thead>
+                    <tr>
+                      {% for header in group.headers %}<th>{{ header.label }}</th>{% endfor %}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for row in group.rows %}
+                      <tr>
+                        {% for header in group.headers %}
+                          <td style="font-family:var(--sans);font-size:13px">{{ row[header.key] }}</td>
+                        {% endfor %}
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+        {% endfor %}
+        <div class="caution caution--ruled" style="max-width:660px">Support is measured on this
+        snapshot. A dependency can hold perfectly and still be a coincidence, which is why a
+        contradicting group matters more than a high support rate.</div>
+      </div>
+    {% endif %}
+
+    {% if d.l0_rules %}
+      <div style="display:flex;flex-direction:column;gap:11px">
+        <div class="stage-tag">Stage 4 · L0 rules over {{ d.column }}</div>
+        <div style="overflow-x:auto">
+          <table class="dep-table">
+            <thead><tr><th>Rule</th><th>Family</th><th>Type</th><th>Predicate</th></tr></thead>
+            <tbody>
+              {% for r in d.l0_rules[:12] %}
+                <tr>
+                  <td>{{ r.rule_id }}</td>
+                  <td>{{ r.family }}</td>
+                  <td>{{ r.type }}</td>
+                  <td style="color:var(--exec)">{{ r.predicate }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if d.l0_rules | length > 12 %}
+          <details class="dossier-expander">
+            <summary>Show all {{ d.l0_rules | length }} foundational rules</summary>
+            <div class="dossier-expander__body">
+              {% for r in d.l0_rules %}
+                <details class="dossier-expander dossier-expander--nested">
+                  <summary>{{ r.rule_id }} · {{ r.type }}</summary>
+                  <div class="dossier-expander__body">
+                    <div class="meta" style="line-height:1.7">family: {{ r.family }} · confidence: {{ r.confidence }} · columns: {{ r.scope }}</div>
+                    <div class="note__text">{{ r.statement }}</div>
+                    <div class="preview-well__rows" style="color:var(--exec)">{{ r.predicate }}</div>
+                    <div class="meta" style="line-height:1.7">evidence: {{ r.evidence_pointer }}</div>
+                    <div class="meta" style="line-height:1.7">statistic: {{ r.statistic }}</div>
+                    {% if r.subsumed_by %}<div class="meta" style="line-height:1.7">subsumed by: {{ r.subsumed_by }}</div>{% endif %}
+                  </div>
+                </details>
+              {% endfor %}
+            </div>
+          </details>
+        {% else %}
+          {% for r in d.l0_rules %}
+            <details class="dossier-expander dossier-expander--nested">
+              <summary>{{ r.rule_id }} · {{ r.type }}</summary>
+              <div class="dossier-expander__body">
+                <div class="meta" style="line-height:1.7">family: {{ r.family }} · confidence: {{ r.confidence }} · columns: {{ r.scope }}</div>
+                <div class="note__text">{{ r.statement }}</div>
+                <div class="preview-well__rows" style="color:var(--exec)">{{ r.predicate }}</div>
+                <div class="meta" style="line-height:1.7">evidence: {{ r.evidence_pointer }}</div>
+                <div class="meta" style="line-height:1.7">statistic: {{ r.statistic }}</div>
+                {% if r.subsumed_by %}<div class="meta" style="line-height:1.7">subsumed by: {{ r.subsumed_by }}</div>{% endif %}
+              </div>
+            </details>
+          {% endfor %}
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% if d.candidates %}
+      <div style="display:flex;flex-direction:column;gap:11px">
+        <div class="stage-tag">Stage 6 · candidates you can review</div>
+        <div style="overflow-x:auto">
+          <table class="dep-table">
+            <thead><tr><th>Candidate</th><th>Lane</th><th>Family</th><th>Statement</th>
+                       <th>Validity</th></tr></thead>
+            <tbody>
+              {% for c in d.candidates[:12] %}
+                <tr>
+                  <td><a href="{{ url_for('inspection', run_id=run_id, rule_id=c.rule_id) }}">{{ c.rule_id }}</a></td>
+                  <td class="{{ 'adverse' if c.lane == 'NEEDS_JUDGMENT' }}">{{ c.lane_label | lower }}</td>
+                  <td>{{ c.family }}</td>
+                  <td style="font-family:var(--sans);font-size:13px">{{ c.statement }}</td>
+                  <td class="{{ 'adverse' if c.validity != 'valid' }}">{{ c.validity }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if d.candidates | length > 12 %}
+          <details class="dossier-expander">
+            <summary>Show all {{ d.candidates | length }} review candidates</summary>
+            <div class="dossier-expander__body">
+              <div style="overflow-x:auto">
+                <table class="dep-table">
+                  <thead><tr><th>Candidate</th><th>Lane</th><th>Family</th><th>Statement</th><th>Validity</th><th>Agreement</th></tr></thead>
+                  <tbody>
+                    {% for c in d.candidates %}
+                      <tr>
+                        <td><a href="{{ url_for('inspection', run_id=run_id, rule_id=c.rule_id) }}">{{ c.rule_id }}</a></td>
+                        <td class="{{ 'adverse' if c.lane == 'NEEDS_JUDGMENT' }}">{{ c.lane_label | lower }}</td>
+                        <td>{{ c.family }}</td>
+                        <td style="font-family:var(--sans);font-size:13px">{{ c.statement }}</td>
+                        <td class="{{ 'adverse' if c.validity != 'valid' }}">{{ c.validity }}</td>
+                        <td>{{ c.agreement }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+        {% endif %}
+      </div>
+    {% endif %}
+  {% endif %}
+{% endmacro %}

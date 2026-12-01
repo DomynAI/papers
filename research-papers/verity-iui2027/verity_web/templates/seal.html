@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+{% import '_partials/primitives.html' as p %}
+{% block title %}VERITY — seal pack{% endblock %}
+
+{% block body %}
+{% include '_partials/resume_banner.html' %}
+
+<div class="frame" style="height:auto;min-height:900px">
+  {% include '_partials/frame_header.html' %}
+
+  <div class="frame__body">
+    <div class="seal">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:20px;flex-wrap:wrap">
+        <h2 class="lane-heading">Seal pack</h2>
+        <span class="meta">run {{ run_id[:8] }} · snapshot {{ snapshot }} · pipeline {{ pipeline_version }}</span>
+      </div>
+
+      {# Four count blocks. Rejections are counted but do not enter the pack. #}
+      <div class="counts">
+        <div><div class="count__n">{{ counts.kept }}</div><div class="count__label">kept</div></div>
+        <div><div class="count__n">{{ counts.modified }}</div><div class="count__label">modified</div></div>
+        <div><div class="count__n">{{ counts.added }}</div><div class="count__label">added</div></div>
+        <div><div class="count__n">{{ rejected }}</div><div class="count__label">rejected</div></div>
+      </div>
+
+      {# Blocking list. If non-empty the confirm button is disabled and says why. #}
+      {% if blocking %}
+        <div style="display:flex;flex-direction:column;gap:11px">
+          <div class="eyebrow">Blocking · {{ blocking | length }}</div>
+          <div class="blocking">
+            {% for row in blocking[:40] %}
+              {# A reviewer-added rule is in no lane, so a lane link lands on the
+                 wrong rule. Send it to the screen that can actually resolve it. #}
+              <div class="blocking__row">
+                <a class="meta" style="width:200px;flex:none;color:var(--judgment-ink)"
+                   href="{{ url_for('author', run_id=run_id, rule_id=row.rule_id)
+                            if row.lane == 'added'
+                            else url_for('workspace', run_id=run_id,
+                                         lane=row.lane if row.lane in lanes else 'NEEDS_JUDGMENT',
+                                         rule=row.rule_id) }}">{{ row.rule_id }}</a>
+                <span>{{ row.why }}</span>
+              </div>
+            {% endfor %}
+          </div>
+          {% if blocking | length > 40 %}
+            <div class="meta">showing 40 of {{ blocking | length }}</div>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      {# Manifest: predicate hashes are the rules' identity. #}
+      <div style="display:flex;flex-direction:column;gap:11px">
+        <div class="eyebrow">Manifest · {{ manifest | length }} rule version{{ '' if manifest|length == 1 else 's' }}</div>
+        {% if manifest %}
+          <div class="manifest">{% for m in manifest %}{{ m.rule_id }}  {{ m.predicate_hash }}  {{ m.source }}  {{ m.predicate }}
+{% endfor %}</div>
+        {% else %}
+          <div class="empty__copy">Nothing is kept yet, so the manifest is empty.</div>
+        {% endif %}
+      </div>
+
+      {# Confirm. Two explicit clicks, and only when nothing blocks. #}
+      <div style="display:flex;flex-direction:column;gap:11px;border-top:1px solid var(--line);padding-top:22px">
+        {% if state.sealed %}
+          <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+            <span class="state-badge">sealed — read-only</span>
+            <span class="meta">version {{ state.seal_version }} · {{ manifest | length }} rules</span>
+            <form method="post" action="{{ url_for('seal_reopen', run_id=run_id) }}">
+              <button class="btn" type="submit">Reopen as new version</button>
+            </form>
+            <form method="post" action="{{ url_for('run_stage', run_id=run_id, stage_id='stage_execute') }}">
+              <button class="btn btn--primary" type="submit">Run the sealed pack</button>
+            </form>
+          </div>
+          {{ p.caution('The seal records a decision made with these tools, not a proof of correctness. Reopening keeps the prior seal in the version history.') }}
+        {% elif blocking %}
+          <button class="btn" aria-disabled="true" disabled aria-describedby="seal-blocked">
+            Confirm seal (blocked)</button>
+          <div class="gate__reason" id="seal-blocked">Sealing is unavailable while
+          {{ blocking | length }} candidate{{ '' if blocking|length == 1 else 's' }}
+          {{ 'is' if blocking|length == 1 else 'are' }} unresolved, previewed-and-failed, or edited
+          without re-approval. Every one is listed above with a link back to it.</div>
+        {% elif not manifest %}
+          <button class="btn" aria-disabled="true" disabled aria-describedby="seal-empty">
+            Confirm seal (blocked)</button>
+          <div class="gate__reason" id="seal-empty">Nothing is kept, so there is nothing to seal.</div>
+        {% elif confirm %}
+          <form method="post" action="{{ url_for('seal_confirm', run_id=run_id) }}"
+                style="display:flex;gap:9px;align-items:center">
+            <button class="btn btn--primary" type="submit">Confirm seal · {{ manifest | length }} rules</button>
+            <a class="btn" href="{{ url_for('seal_screen', run_id=run_id) }}">Cancel</a>
+          </form>
+          {{ p.caution('This writes an immutable pack and records your verdicts into cross-run memory, where they become the next run’s defaults.') }}
+        {% else %}
+          <a class="btn btn--primary" href="{{ url_for('seal_screen', run_id=run_id, confirm=1) }}">
+            Seal {{ manifest | length }} rules…</a>
+          {{ p.caution('Sealing takes a second, explicit confirmation.') }}
+        {% endif %}
+      </div>
+
+      {# ── Start the review again ───────────────────────────────────────────
+         Distinct from reopening. Reopening keeps the review and lifts the seal;
+         this discards the review, because the data or the requirements moved and
+         the previous pass no longer describes what is wanted. #}
+      {% if n_decided or state.drafts or state.sealed %}
+        <div class="reset-block">
+          <div class="eyebrow">Start the review again</div>
+          <p style="font-size:14px;line-height:1.6;color:var(--ink-3);max-width:640px;margin:0">
+            Unseals the pack and returns every candidate to the lane the pipeline mined it into.
+            {{ n_decided }} verdict{{ '' if n_decided == 1 else 's' }} and
+            {{ state.drafts | length }} draft{{ '' if state.drafts | length == 1 else 's' }},
+            including rules you added, are discarded. Use this when the data or the quality
+            requirements have changed and the previous pass no longer applies — to lift the seal
+            while keeping your decisions, reopen it instead.
+          </p>
+          {% if reset_confirm %}
+            <form method="post" action="{{ url_for('seal_reset', run_id=run_id) }}"
+                  style="display:flex;gap:9px;align-items:center">
+              <input type="hidden" name="confirm" value="1">
+              <button class="btn btn--danger" type="submit">
+                Discard the review and start again</button>
+              <a class="btn" href="{{ url_for('seal_screen', run_id=run_id) }}">Cancel</a>
+            </form>
+            {{ p.caution('This cannot be undone from the interface. The event is appended to the
+            review log and the sealed versions below are kept, so what was committed before stays
+            inspectable.') }}
+          {% else %}
+            <a class="btn" href="{{ url_for('seal_screen', run_id=run_id, reset=1) }}">
+              Unseal the pack and restart the review…</a>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      {# Version history. #}
+      {% if versions %}
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <div class="eyebrow">Version history</div>
+          {% for v in versions %}
+            <div class="version-row">
+              <span style="width:70px;flex:none;color:var(--ink)">v{{ v.version }}</span>
+              <span style="width:80px;flex:none">{{ v.n_rules }} rules</span>
+              <span style="width:220px;flex:none">
+                {{ v.counts.kept }} kept · {{ v.counts.modified }} modified · {{ v.counts.added }} added
+              </span>
+              <span>{{ v.rejected }} rejected · {{ v.n_events }} actions logged</span>
+              {% if not loop.first %}
+                <a class="meta" href="{{ url_for('seal_diff', run_id=run_id, version=v.version) }}">
+                  Diff against this version</a>
+              {% endif %}
+            </div>
+          {% endfor %}
+          {{ p.caution('The diff is rule-level and treats two rules with identical statements but a different operator, threshold, direction, or negation as distinct.', false) }}
+        </div>
+      {% else %}
+        <div class="empty">
+          <div class="empty__copy">This workspace has no sealed pack yet.</div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

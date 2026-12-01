@@ -1,0 +1,1095 @@
+/* VERITY review workspace — design system.
+ *
+ * Every value here comes from `design_handoff_verity_review/README.md` and the
+ * inline styles in `VERITY Concepts.dc.html`. Two accents only, and only for
+ * meaning: `judgment` = something needs a human, `exec` = something the machine
+ * can run. No traffic-light palette — a coloured lane reads as a verdict.
+ */
+
+@import url('fonts.css');
+
+:root {
+  color-scheme: light;
+
+  /* Colour */
+  --canvas: #EFEDE7;
+  --surface: #F8F7F3;
+  --surface-raised: #FFFDF9;
+  --surface-sunken: #F5F3ED;
+  --surface-inset: #FBF9F4;
+  --ink: #1A1A18;
+  --ink-2: #2A2A27;
+  --ink-3: #3D3B36;
+  --muted: #55534D;
+  --soft: #8B8780;
+  --faint: #9A968D;
+  --line: #E3DFD6;
+  --line-2: #EDE9E0;
+  --line-3: #DDD8CE;
+  --border: #CFCAC0;
+  --border-2: #DFDAD0;
+  --judgment: #A8741E;
+  --judgment-bg: #F6F2E9;
+  --judgment-line: #E7DFCC;
+  --judgment-ink: #6B5B33;
+  --exec: #2E6F82;
+  --exec-bg: #F2F5F6;
+  --exec-line: #DCE6E9;
+  --exec-faint: #7A8E95;
+  --stale: #B4AFA4;
+  --prose: #6B6862;
+  --on-ink: #F6F4EF;
+
+  /* Verdict tags only. This is not a lane palette: `accept` marks a decision the
+     reviewer has already made, so the reviewer's own eye can skip it. */
+  --accept: #3F6B45;
+  --accept-bg: #EDF3EC;
+  --accept-line: #CFE0CE;
+
+  /* Type */
+  --serif: Newsreader, Georgia, serif;
+  --sans: 'Instrument Sans', system-ui, -apple-system, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+html { font-size: 16px; }
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.68;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--exec); text-decoration: none; border-bottom: 1px solid rgba(46, 111, 130, .35); }
+a:hover { color: var(--ink); border-bottom-color: var(--ink); }
+
+/* ── Animations ──────────────────────────────────────────────────────────── */
+
+@keyframes vRise  { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes vFade  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vGrow  { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes vPulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@keyframes vSweep { from { background-position: -220px 0; } to { background-position: 340px 0; } }
+
+.v-rise { animation: vRise .32s cubic-bezier(.2, .7, .2, 1) both; }
+.v-fade { animation: vFade .3s ease both; }
+
+/* Motion that celebrates is motion that misleads: keep opacity, drop transforms. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+  .v-rise, .v-fade { animation: vFade .2s ease both; }
+}
+
+/* ── Primitives ──────────────────────────────────────────────────────────── */
+
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.meta { font-family: var(--mono); font-size: 11px; line-height: 1; color: var(--soft); }
+
+.field-key {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  line-height: 1;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.caution {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--prose);
+}
+.caution--ruled { border-left: 2px solid var(--judgment-line); padding: 2px 0 2px 13px; }
+
+.chip {
+  font-size: 13px;
+  padding: 7px 12px;
+  border: 1px solid var(--judgment-line);
+  background: var(--judgment-bg);
+  color: var(--judgment-ink);
+  border-radius: 2px;
+}
+
+.chip--meta {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 4px 8px;
+  border: 1px solid var(--judgment-line);
+  background: var(--judgment-bg);
+  color: var(--judgment-ink);
+  border-radius: 2px;
+}
+
+.predicate {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--exec);
+  background: var(--exec-bg);
+  border: 1px solid var(--exec-line);
+  border-radius: 2px;
+  padding: 11px 13px;
+  word-break: break-word;
+}
+
+/* Review status tag. One per candidate, everywhere a candidate is listed, so a
+   glance answers "have I dealt with this?" before any reading starts. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  line-height: 1;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: 2px;
+  border: 1px solid var(--line-3);
+  background: var(--surface-sunken);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.tag::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.tag--sm { font-size: 9px; padding: 3px 6px; }
+
+.tag--keep { background: var(--accept-bg); border-color: var(--accept-line); color: var(--accept); font-weight: 600; }
+.tag--modify { background: var(--judgment-bg); border-color: var(--judgment-line); color: var(--judgment-ink); }
+.tag--visited { background: var(--exec-bg); border-color: var(--exec-line); color: var(--exec); }
+/* Rejected is settled and on its way out of view: it stays legible, never loud. */
+.tag--reject { background: transparent; border-color: var(--line-3); color: var(--stale); }
+.tag--reject::before { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+/* Unvisited is an absence, so the tag is drawn as one. */
+.tag--unvisited { background: transparent; border-style: dashed; border-color: var(--border-2); color: var(--faint); }
+.tag--unvisited::before { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+
+.state-badge {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: 2px;
+  background: var(--judgment-bg);
+  border: 1px solid var(--judgment-line);
+  color: var(--judgment-ink);
+}
+
+/* Agreement: five squares, never a bar, gauge, or percentage. Filled = a draft
+ * that agreed, hollow = a draft that dissented. */
+.ticks { display: flex; gap: 3px; align-items: center; }
+.tick { width: 7px; height: 7px; border-radius: 1px; border: 1px solid var(--border); background: transparent; }
+.tick--on { background: var(--ink); border-color: var(--ink); }
+.ticks--sm .tick { width: 6px; height: 6px; }
+.ticks--xs .tick { width: 5px; height: 5px; }
+.ticks--lg .tick { width: 9px; height: 9px; }
+
+.ticks-label { font-family: var(--mono); font-size: 10px; line-height: 1; color: var(--faint); }
+
+/* Sparkline: bars over row order. Never animated in. */
+.spark { display: flex; align-items: flex-end; gap: 2px; height: 26px; }
+.spark-bar { flex: 1; min-width: 1px; background: var(--line-3); }
+.spark-bar--hit { background: var(--judgment); }
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
+
+.btn {
+  font-family: var(--mono);
+  font-size: 11px;
+  white-space: nowrap;
+  padding: 9px 13px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all .16s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.btn:hover { border-color: var(--ink); color: var(--ink); }
+.btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.btn:active { background: var(--line-2); }
+
+.btn--primary { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.btn--primary:hover { background: #000; border-color: #000; color: var(--on-ink); }
+.btn--primary:active { transform: translateY(1px); }
+
+.btn--tight { padding: 5px 11px; border-color: var(--ink); color: var(--ink); }
+
+/* Every disabled control states its reason in adjacent text. */
+.btn[disabled], .btn[aria-disabled='true'] {
+  border-color: var(--border-2);
+  color: var(--stale);
+  background: transparent;
+  cursor: not-allowed;
+}
+
+/* A control disabled because its own request is in flight, not because it is
+   unavailable. The pulse is the only thing on screen saying the wait is expected. */
+.btn--working[disabled] {
+  border-color: var(--border);
+  color: var(--muted);
+  cursor: progress;
+}
+.btn--working::before {
+  content: '';
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: vPulse 1.1s ease-in-out infinite;
+}
+.btn[disabled]:hover, .btn[aria-disabled='true']:hover { border-color: var(--border-2); color: var(--stale); }
+
+.btn-key { font-family: var(--mono); font-size: 10px; opacity: .6; }
+.btn-label { font-family: var(--sans); font-size: 13.5px; }
+
+/* ── App frame ───────────────────────────────────────────────────────────── */
+
+.page { padding: 28px; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+
+.frame {
+  width: 1440px;
+  max-width: 100%;
+  height: 900px;
+  background: var(--surface);
+  border: 1px solid #D7D2C8;
+  border-radius: 3px;
+  box-shadow: 0 1px 0 #E5E1D8, 0 24px 48px -32px rgba(26, 26, 24, .28);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.frame__header {
+  min-height: 56px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-raised);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px 26px;
+  flex-wrap: wrap;
+}
+.frame__header .meta { white-space: normal; overflow-wrap: anywhere; }
+.frame__nav { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.wordmark { font-family: var(--serif); font-size: 19px; letter-spacing: .02em; }
+
+.frame__body { flex: 1; display: flex; min-height: 0; }
+
+.rule-v { width: 1px; height: 14px; background: var(--line-3); flex: none; }
+
+/* ── Screen 1: the Ledger ────────────────────────────────────────────────── */
+
+.rail {
+  width: 214px;
+  flex: none;
+  border-right: 1px solid var(--line);
+  padding: 26px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  overflow-y: auto;
+}
+
+/* The active lane is the bold one — no pill, no highlight. */
+.lane-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 14px;
+  padding-bottom: 9px;
+  border-bottom: 1px dotted var(--line-3);
+  background: none;
+  border-left: 0; border-right: 0; border-top: 0;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--sans);
+  color: var(--muted);
+}
+.lane-row:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.lane-row__count { font-family: var(--mono); font-size: 12px; color: var(--soft); }
+.lane-row[data-lane='CONFIRMED'] { color: var(--muted); }
+.lane-row[data-lane='SUPPRESSED'] { color: var(--faint); }
+.lane-row[aria-current='true'] { color: var(--ink); font-weight: 600; }
+
+.progress-track { height: 3px; background: #E5E1D8; position: relative; margin-top: 4px; }
+.progress-fill {
+  position: absolute; inset: 0 auto 0 0; height: 3px; background: var(--ink);
+  transform-origin: left;
+  animation: vGrow .9s cubic-bezier(.2, .7, .2, 1) both;
+}
+
+.reading {
+  flex: 1;
+  min-width: 0;
+  padding: 28px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
+}
+
+.lane-heading { font-family: var(--serif); font-weight: 500; font-size: 27px; margin: 0; }
+
+/* The lane policy sentence is required — it is how DG1 and DG6 are made honest. */
+.lane-policy {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--prose);
+  max-width: 640px;
+}
+
+.candidates { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 0; }
+
+.candidate {
+  display: flex;
+  gap: 16px;
+  padding: 18px 16px 18px 8px;
+  /* Reset the UA button border first, then add only the two rules the design
+     specifies: a top rule between rows, and the left rule that carries selection. */
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-left: 2px solid transparent;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease;
+  text-align: left;
+  width: 100%;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+}
+.candidate:hover { background: var(--surface-raised); }
+.candidate:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.candidate[aria-selected='true'] { border-left-color: var(--ink); background: var(--surface-raised); }
+
+/* An accepted rule keeps its left rule green even when it is not the selection,
+   so the accepted set reads as a band down the list rather than row by row. */
+.candidate[data-status='keep'] { border-left-color: var(--accept); }
+.candidate[data-status='keep'] .candidate__nl { color: var(--ink-3); }
+
+/* Rejected rows already sort to the end of the lane; here they also step back
+   visually, and come forward again on hover so undoing stays easy. */
+.candidate[data-status='reject'] { opacity: .5; }
+.candidate[data-status='reject'] .candidate__nl { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-3); }
+.candidate[data-status='reject']:hover,
+.candidate[data-status='reject'][aria-selected='true'] { opacity: 1; }
+
+.candidate__num { width: 34px; flex: none; font-family: var(--mono); font-size: 12px; color: var(--faint); padding-top: 4px; }
+.candidate__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.candidate__nl {
+  font-family: var(--serif);
+  font-size: 19px;
+  line-height: 1.45;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+.candidate__meta { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-family: var(--mono); font-size: 11px; color: var(--soft); }
+.candidate__mark { color: var(--soft); }
+.candidate[aria-selected='true'] .candidate__mark { color: var(--judgment); }
+.candidate__agree { width: 96px; flex: none; display: flex; flex-direction: column; gap: 5px; align-items: flex-end; padding-top: 3px; }
+
+.reading__footer {
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+}
+
+/* ── Margin apparatus ───────────────────────────────────────────────────── */
+
+.apparatus {
+  width: 392px;
+  flex: none;
+  border-left: 1px solid var(--line);
+  background: var(--surface-raised);
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  overflow-y: auto;
+}
+
+.apparatus__thesis { font-family: var(--serif); font-size: 17px; line-height: 1.5; color: var(--ink-3); font-style: italic; }
+
+.note { display: flex; gap: 13px; }
+.note__dot {
+  width: 22px; height: 22px; flex: none;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 10px; color: var(--ink);
+}
+.note__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.note__kind { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.note__text { font-family: var(--serif); font-size: 16px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
+.note__prov { font-family: var(--mono); font-size: 10px; line-height: 1.5; color: var(--faint); word-break: break-word; }
+
+.apparatus__foot { margin-top: auto; border-top: 1px solid var(--line); padding-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+
+/* ── Handback note (concept 1e) ─────────────────────────────────────────── */
+
+.handback {
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.handback__eyebrow { font-family: var(--mono); font-size: 10px; letter-spacing: .15em; text-transform: uppercase; color: var(--judgment); }
+.handback__body { font-size: 15px; line-height: 1.62; color: var(--ink-3); margin: 0; text-wrap: pretty; }
+.handback__chips { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ── Resume banner ──────────────────────────────────────────────────────── */
+
+.resume {
+  width: 1440px;
+  max-width: 100%;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.resume > summary {
+  padding: 11px 26px;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  list-style: none;
+}
+.resume > summary::-webkit-details-marker { display: none; }
+.resume > summary::after { content: '▸'; color: var(--faint); font-size: 10px; }
+.resume[open] > summary::after { content: '▾'; }
+
+.stage-list { border-top: 1px solid var(--line); padding: 14px 26px 18px; display: flex; flex-direction: column; }
+.stage-row {
+  display: flex; align-items: baseline; gap: 14px;
+  padding: 8px 0; border-bottom: 1px solid var(--line-2);
+  font-family: var(--mono); font-size: 11px; color: var(--soft);
+}
+.stage-row:last-child { border-bottom: 0; }
+.stage-row__name { width: 210px; flex: none; color: var(--ink-2); }
+.stage-row__state { width: 96px; flex: none; }
+.stage-row__state--sealed { color: var(--ink); }
+.stage-row__state--invalidated, .stage-row__state--failed { color: var(--judgment); }
+.stage-row__state--running { color: var(--ink); }
+.stage-row__hash { color: var(--faint); }
+.stage-row__why { color: var(--judgment); }
+
+.pulse-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--ink);
+  display: inline-block; animation: vPulse 1.4s ease-in-out infinite;
+}
+
+/* ── Screen 2: Evidence Trace ───────────────────────────────────────────── */
+
+.queue { width: 270px; flex: none; background: var(--surface-raised); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+.queue__head { padding: 22px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 5px; }
+.queue__sort { font-family: var(--serif); font-size: 16px; color: var(--ink-3); }
+.queue__list { overflow-y: auto; flex: 1; min-height: 0; list-style: none; margin: 0; padding: 0; }
+.queue-row {
+  display: block; width: 100%; text-align: left; background: transparent; font: inherit; color: inherit;
+  padding: 15px 22px; border: 0; border-bottom: 1px solid var(--line);
+  border-left: 2px solid transparent; cursor: pointer;
+  transition: background .18s ease, border-color .18s ease;
+}
+.queue-row:hover { background: #F2F0EA; }
+.queue-row:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.queue-row[aria-current='true'] { background: #F2F0EA; border-left-color: var(--judgment); }
+.queue-row__top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.queue-row__short { font-size: 13px; line-height: 1.45; color: var(--ink-2); margin-top: 7px; }
+/* Collapsed lanes stay visible as counts; they are never hidden. */
+.queue__foot { margin-top: auto; padding: 18px 22px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 10px; color: var(--faint); line-height: 1.8; }
+
+.detail { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.detail__head { padding: 26px 34px 22px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+.detail__idline { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-family: var(--mono); font-size: 11px; color: var(--soft); }
+.detail__nl { font-family: var(--serif); font-size: 25px; line-height: 1.4; color: var(--ink); max-width: 820px; text-wrap: pretty; }
+
+/* The five things plausible prose can hide. */
+.fields { display: flex; gap: 10px; flex-wrap: wrap; }
+.field {
+  display: flex; align-items: baseline; gap: 7px;
+  padding: 6px 11px; background: var(--surface-raised);
+  border: 1px solid var(--line); border-radius: 2px;
+}
+.field__v { font-family: var(--mono); font-size: 12px; color: var(--ink); }
+.field__v--contested { color: var(--judgment); }
+.field__v--absent { color: var(--stale); }
+
+.tabs { display: flex; gap: 8px; }
+.tab {
+  font-family: var(--mono); font-size: 11px; padding: 7px 12px;
+  border: 1px solid var(--border); border-radius: 2px;
+  background: transparent; color: var(--muted); cursor: pointer; transition: all .16s ease;
+}
+.tab:hover { border-color: var(--ink); color: var(--ink); }
+.tab[aria-selected='true'] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.tab:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Audit rail: divergence is visible before you click anything. */
+.rail-trace { padding: 26px 34px 8px; }
+.stations { display: flex; align-items: flex-start; position: relative; }
+.stations__line { position: absolute; left: 14px; right: 14px; top: 13px; height: 1px; background: var(--line-3); }
+.station {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 9px;
+  background: transparent; border: 0; cursor: pointer; padding: 0; font: inherit;
+  position: relative;
+}
+.station__dot {
+  width: 27px; height: 27px; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--surface-raised);
+  transition: all .2s ease;
+}
+.station__label { font-family: var(--mono); font-size: 10.5px; color: var(--soft); transition: all .2s ease; text-align: center; }
+.station--split .station__dot { background: var(--judgment-bg); border-color: var(--judgment-line); }
+.station--split .station__label { color: var(--judgment); }
+.station:hover .station__dot { border-color: var(--ink); }
+.station:hover .station__label { color: var(--ink); }
+.station[aria-selected='true'] .station__dot { background: var(--ink); border-color: var(--ink); box-shadow: 0 0 0 4px rgba(26, 26, 24, .08); }
+.station[aria-selected='true'] .station__label { color: var(--ink); }
+.station:focus-visible .station__dot { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.step { flex: 1; padding: 22px 34px 30px; min-height: 0; display: flex; gap: 26px; overflow: hidden; }
+.step__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+.step__q { font-family: var(--serif); font-size: 19px; line-height: 1.45; color: var(--ink); text-wrap: pretty; }
+.step__process { font-size: 15px; line-height: 1.68; color: var(--ink-3); text-wrap: pretty; }
+.evidence-well { background: var(--exec-bg); border: 1px solid var(--exec-line); border-radius: 2px; padding: 13px 15px; }
+.evidence-well__label { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--exec-faint); margin-bottom: 7px; }
+.evidence-well__facts { font-family: var(--mono); font-size: 12px; line-height: 1.8; color: var(--exec); white-space: pre-wrap; word-break: break-word; }
+
+.drafts { width: 330px; flex: none; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+.draft-card { border: 1px solid var(--line); background: var(--surface-raised); border-radius: 2px; padding: 11px 13px; }
+.draft-card--dissent { border-color: var(--judgment-line); background: var(--judgment-bg); }
+.draft-card__top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; gap: 8px; }
+.draft-card__tag { font-family: var(--mono); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
+.draft-card--dissent .draft-card__tag { color: var(--judgment); }
+.draft-card__text { font-size: 13px; line-height: 1.5; color: var(--ink-2); word-break: break-word; }
+
+/* ── Screen 3: authoring ────────────────────────────────────────────────── */
+
+.authoring { width: 452px; flex: none; border-left: 1px solid var(--line); background: var(--surface-raised); padding: 26px 30px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+.authoring__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+textarea.input, input.input {
+  width: 100%;
+  background: var(--surface-inset);
+  border: 1px solid var(--border-2);
+  border-radius: 2px;
+  padding: 11px 13px;
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink);
+  resize: vertical;
+}
+textarea.input:focus-visible, input.input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+input.input--mono { font-family: var(--mono); font-size: 11.5px; }
+
+.nl-diff { display: flex; flex-direction: column; gap: 9px; }
+.nl-diff__side { font-family: var(--serif); font-size: 16px; line-height: 1.5; }
+.nl-diff__side--old { color: var(--stale); }
+.nl-diff__side--new { color: var(--ink); }
+del { color: var(--stale); text-decoration: line-through; }
+ins { color: var(--judgment); text-decoration: none; }
+
+.sdiff { border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
+.sdiff__row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line-2); background: var(--surface-raised); }
+.sdiff__row:last-child { border-bottom: 0; }
+.sdiff__row--changed { background: var(--judgment-bg); }
+.sdiff__key { width: 78px; flex: none; }
+.sdiff__old { font-family: var(--mono); font-size: 11.5px; color: var(--stale); text-decoration: line-through; }
+.sdiff__new { flex: 1; min-width: 0; }
+.sdiff__row--changed .sdiff__new input.input { color: var(--judgment); }
+
+/* A field read out of the predicate rather than set on its own. It is sunken and
+   has no control, because the only honest way to change it is the predicate box. */
+.sdiff__row--derived { background: var(--surface-sunken); }
+.sdiff__derived { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.sdiff__row--derived.sdiff__row--changed .sdiff__derived { color: var(--judgment); }
+
+/* Starting the review over is separated from the seal controls and coloured
+   like the warning it is — it discards work the interface cannot give back. */
+.reset-block {
+  display: flex; flex-direction: column; gap: 12px; align-items: flex-start;
+  border: 1px solid var(--judgment-line);
+  background: var(--judgment-bg);
+  border-radius: 2px;
+  padding: 18px 20px;
+}
+.btn--danger { border-color: #8C4A3F; color: #8C4A3F; }
+.btn--danger:hover { background: #8C4A3F; border-color: #8C4A3F; color: var(--on-ink); }
+
+/* ── Screen 9: Execution report ─────────────────────────────────────────── */
+
+/* Headline counts. Numbers set in the serif, like every other figure that is
+   meant to be read rather than scanned. */
+.report-kpis { display: flex; gap: 14px; flex-wrap: wrap; }
+.report-kpi {
+  flex: 1; min-width: 168px;
+  display: flex; flex-direction: column; gap: 5px;
+  padding: 16px 18px;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.report-kpi__n { font-family: var(--serif); font-size: 29px; line-height: 1; color: var(--ink); }
+.report-kpi__k { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+
+.report-table td { font-size: 14px; }
+.report-table tbody tr:hover { background: var(--surface-raised); }
+.report-more { margin-top: 9px; }
+.report-more summary { cursor: pointer; }
+.report-more summary:hover { color: var(--ink); }
+.report-more__body {
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 14px 0 4px;
+  max-width: 780px;
+}
+
+/* Drafts lane: work in progress, listed so it can never be blocking from nowhere. */
+.draft-row {
+  display: flex; gap: 16px; align-items: flex-start;
+  padding: 16px 16px 16px 8px;
+  border-top: 1px solid var(--line);
+  border-left: 2px solid var(--judgment-line);
+}
+.draft-row__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.draft-row__nl { font-family: var(--serif); font-size: 18px; line-height: 1.45; color: var(--ink); text-wrap: pretty; }
+.draft-row__acts { flex: none; display: flex; gap: 8px; align-items: center; }
+.lane-row--drafts { color: var(--judgment-ink); }
+
+/* Choose what the conversation is about, instead of inheriting it. */
+.session-picker {
+  padding: 11px 26px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-sunken);
+}
+.session-picker form { display: flex; align-items: center; gap: 10px; }
+.session-picker select { flex: 1; min-width: 0; font-size: 12px; }
+
+/* Which rule the composer is about to change. */
+.composer__target {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  padding: 8px 11px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.composer__target strong { font-family: var(--mono); font-size: 11px; color: var(--ink); font-weight: 600; }
+.composer__target a { margin-left: auto; white-space: nowrap; }
+
+.preview-well {
+  background: var(--surface-inset);
+  border: 1px solid var(--border-2);
+  border-radius: 2px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 108px;
+}
+.preview-well__count { font-family: var(--serif); font-size: 30px; line-height: 1; color: var(--ink); }
+.preview-well__rows { font-family: var(--mono); font-size: 11px; line-height: 1.7; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+.preview-well__prov { font-family: var(--mono); font-size: 10px; color: var(--faint); word-break: break-word; }
+
+/* Never collapse the well — layout must not jump. */
+.skeleton { display: flex; flex-direction: column; gap: 9px; }
+.skeleton__bar {
+  height: 8px; border-radius: 1px;
+  background: linear-gradient(90deg, var(--line-2) 0%, #F7F5EF 40%, var(--line-2) 80%);
+  background-size: 340px 100%;
+  background-repeat: no-repeat;
+  animation: vSweep 1.2s linear infinite;
+}
+
+.gate { display: flex; flex-direction: column; gap: 9px; }
+.gate__reason { font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+/* ── Screen 4: seal ─────────────────────────────────────────────────────── */
+
+.seal { flex: 1; padding: 30px 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 26px; }
+.counts { display: flex; gap: 42px; }
+.count__n { font-family: var(--serif); font-size: 30px; line-height: 1; color: var(--ink); }
+.count__label { font-family: var(--mono); font-size: 11px; color: var(--soft); margin-top: 6px; }
+
+.blocking { border: 1px solid var(--judgment-line); background: var(--judgment-bg); border-radius: 2px; }
+.blocking__row { display: flex; align-items: baseline; gap: 14px; padding: 10px 14px; border-bottom: 1px solid var(--judgment-line); font-size: 13px; color: var(--judgment-ink); }
+.blocking__row:last-child { border-bottom: 0; }
+
+.manifest { font-family: var(--mono); font-size: 11px; line-height: 1.7; color: var(--muted); background: var(--surface-inset); border: 1px solid var(--line); border-radius: 2px; padding: 13px 15px; max-height: 260px; overflow-y: auto; white-space: pre-wrap; }
+
+.fact-table { border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
+.fact-row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 14px; border-bottom: 1px solid var(--line-2); background: var(--surface-inset); }
+.fact-row:last-child { border-bottom: 0; }
+.fact-row__k { font-family: var(--mono); font-size: 11.5px; color: var(--soft); }
+.fact-row__v { font-family: var(--mono); font-size: 12px; color: var(--ink); text-align: right; word-break: break-word; }
+.fact-row__v--adverse { color: var(--judgment); }
+
+.version-row { display: flex; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line-2); font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+/* ── Screen 5: provenance field ─────────────────────────────────────────── */
+
+.field-graph { flex: 1; position: relative; background: var(--surface-sunken); min-width: 0; overflow: hidden; }
+/* The wrapper holds the SVG and the HTML labels in one coordinate space, so one
+   transform scales both and they cannot drift apart. Opening the detail panel
+   takes ~450px off this column; without the scale the far side of the graph was
+   clipped and read as the panel covering it. */
+.field-graph__svg-wrap {
+  position: absolute; left: 34px; top: 50%;
+  transform-origin: 0 50%;
+  transform: translateY(-50%) scale(var(--field-scale, 1));
+  transition: transform .22s cubic-bezier(.2, .7, .2, 1);
+}
+@media (prefers-reduced-motion: reduce) { .field-graph__svg-wrap { transition: none; } }
+.field-graph__corner { position: absolute; top: 24px; left: 28px; display: flex; flex-direction: column; gap: 5px; z-index: 2; }
+.field-graph__legend { position: absolute; bottom: 24px; left: 28px; display: flex; flex-direction: column; gap: 9px; z-index: 2; }
+.legend-row { display: flex; align-items: center; gap: 9px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.legend-sample { width: 28px; flex: none; }
+
+/* Node labels are HTML, not SVG <text>, and each is anchored to the side of its
+   node it sits on so it never lands on top of the circle. */
+.node-label {
+  position: absolute; width: 150px;
+  background: transparent; border: 0; cursor: pointer; padding: 0; font: inherit;
+  display: block; text-decoration: none;
+}
+.node-label[data-align='left']  { text-align: left;   transform: translate(0, -50%); }
+.node-label[data-align='right'] { text-align: right;  transform: translate(-100%, -50%); }
+.node-label[data-align='above'] { text-align: center; transform: translate(-50%, -100%); }
+.node-label[data-align='below'] { text-align: center; transform: translate(-50%, 0); }
+.node-label:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.node-label__t { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.node-label[aria-current='true'] .node-label__t { color: var(--ink); font-weight: 600; }
+.node-label__s { font-family: var(--mono); font-size: 9.5px; color: var(--faint); margin-top: 3px; }
+
+.node-detail { width: 452px; flex: none; border-left: 1px solid var(--line); background: var(--surface-raised); padding: 30px; display: flex; flex-direction: column; gap: 22px; overflow-y: auto; }
+.node-detail__title { font-family: var(--serif); font-size: 24px; line-height: 1.3; color: var(--ink); text-wrap: pretty; }
+.node-detail__body { font-size: 15px; line-height: 1.65; color: var(--ink-3); text-wrap: pretty; }
+.stance { font-family: var(--mono); font-size: 11px; text-align: right; }
+.stance--supports, .stance--supports_weakly { color: var(--exec); }
+.stance--objects { color: var(--judgment); }
+.stance--stale { color: #8A857B; }
+
+/* The graph is not the only path. */
+.stance-table th { text-align: left; font-family: var(--mono); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); font-weight: 400; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.stance-table td { padding: 10px 14px; border-bottom: 1px solid var(--line-2); font-size: 13px; color: var(--ink-2); vertical-align: top; }
+.stance-table { width: 100%; border-collapse: collapse; background: var(--surface-raised); border: 1px solid var(--line); border-radius: 2px; }
+
+/* ── Screen 7: Co-review (concept 1e) ───────────────────────────────────── */
+
+/* The hard split: 718px of transcript, artefact pane on the right. Language
+   moves the work along; only the pane commits it. */
+.transcript { width: 718px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); min-width: 0; }
+.transcript__head {
+  height: 58px; flex: none; border-bottom: 1px solid var(--line); background: var(--surface-raised);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 28px;
+}
+.transcript__body { flex: 1; min-height: 0; overflow-y: auto; padding: 26px 28px; display: flex; flex-direction: column; gap: 22px; }
+.transcript__foot { flex: none; border-top: 1px solid var(--line); padding: 18px 28px; display: flex; flex-direction: column; gap: 11px; background: var(--surface-raised); }
+
+.turn { display: flex; flex-direction: column; gap: 7px; max-width: 600px; }
+.turn--reviewer { align-self: flex-end; align-items: flex-end; text-align: right; }
+.turn__who { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--soft); }
+.turn__who--assistant { color: var(--judgment); }
+.turn__text { font-size: 15px; line-height: 1.62; color: var(--ink-3); text-wrap: pretty; }
+.turn--reviewer .turn__text {
+  background: var(--surface-raised); border: 1px solid var(--line); border-radius: 2px;
+  padding: 11px 14px; color: var(--ink-2);
+}
+.turn__fact {
+  font-family: var(--mono); font-size: 11.5px; line-height: 1.7; color: var(--exec);
+  background: var(--exec-bg); border: 1px solid var(--exec-line); border-radius: 2px;
+  padding: 8px 11px; text-align: left; word-break: break-word; align-self: stretch;
+}
+.turn--reviewer .caution { text-align: right; }
+
+.artefact {
+  flex: 1; min-width: 0; background: var(--surface-sunken);
+  padding: 26px 30px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto;
+}
+.artefact__foot { margin-top: auto; border-top: 1px solid var(--line); padding-top: 16px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+
+/* ── Screen 6: Triage Bench ─────────────────────────────────────────────── */
+
+.bench__head { height: 58px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.pips { display: flex; gap: 4px; align-items: center; }
+.pip { width: 7px; height: 7px; border-radius: 50%; background: var(--line-3); transition: all .25s ease; }
+.pip--keep { background: var(--accept); }
+.pip--modify { background: var(--judgment-ink); }
+.pip--reject { background: transparent; box-shadow: inset 0 0 0 1px var(--border-2); }
+.pip--visited { background: var(--border); }
+.pip--current { background: var(--judgment); width: 22px; border-radius: 4px; box-shadow: none; }
+
+.peek[data-status='keep'] { border-color: var(--accept-line); background: var(--accept-bg); }
+.peek[data-status='reject'] { opacity: .55; }
+.peek[data-status='reject']:hover { opacity: 1; }
+
+.bench__stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 40px; min-height: 0; }
+.focus-card {
+  width: 960px; max-width: 100%;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-2);
+  border-radius: 3px;
+  box-shadow: 0 20px 40px -30px rgba(26, 26, 24, .35);
+  padding: 38px 42px 32px;
+  display: flex; flex-direction: column; gap: 26px;
+}
+.focus-card__nl { font-family: var(--serif); font-size: 30px; line-height: 1.32; color: var(--ink); max-width: 660px; text-wrap: pretty; }
+.bench__next { height: 126px; flex: none; border-top: 1px solid var(--line); background: var(--surface); padding: 18px 30px; display: flex; flex-direction: column; gap: 11px; }
+.peek { flex: 1; border: 1px solid var(--line); background: var(--surface-raised); border-radius: 2px; padding: 11px 13px; display: flex; flex-direction: column; gap: 7px; }
+.peek:hover { border-color: var(--border); }
+
+/* ── Charts & analytics ─────────────────────────────────────────────────── */
+
+.chart { display: block; max-width: 100%; height: auto; overflow: visible; }
+.chart__mark { transition: opacity .16s ease; }
+.chart:hover .chart__mark { opacity: .55; }
+.chart .chart__mark:hover { opacity: 1; }
+.chart-empty { font-family: var(--serif); font-style: italic; font-size: 14px; color: var(--stale); padding: 6px 0; }
+
+.analytics { flex: 1; min-width: 0; padding: 30px 40px 42px; overflow-y: auto; display: flex; flex-direction: column; gap: 30px; }
+
+/* KPI row: a handful of headline numbers, not a grouped bar chart. */
+.tiles { display: flex; flex-wrap: wrap; gap: 38px; }
+.tile { display: flex; flex-direction: column; gap: 5px; min-width: 132px; }
+.tile__value { font-family: var(--serif); font-size: 30px; line-height: 1; color: var(--ink); }
+.tile__value--adverse { color: var(--judgment); }
+.tile__label { font-family: var(--mono); font-size: 11px; color: var(--soft); }
+.tile__note { font-family: var(--mono); font-size: 10px; color: var(--faint); }
+
+.section { display: flex; flex-direction: column; gap: 13px; border-top: 1px solid var(--line); padding-top: 22px; }
+.section:first-of-type { border-top: 0; padding-top: 0; }
+.section__title { font-family: var(--serif); font-weight: 500; font-size: 23px; line-height: 1.25; margin: 0; color: var(--ink); }
+.section__lede { font-family: var(--serif); font-size: 16px; line-height: 1.5; color: var(--prose); max-width: 660px; margin: 0; text-wrap: pretty; }
+.section__body { display: flex; gap: 34px; flex-wrap: wrap; align-items: flex-start; }
+.section__plot { flex: 1 1 420px; min-width: 0; }
+.section__side { flex: 0 1 300px; min-width: 0; }
+
+/* The table view: every chart's numbers are also readable as text. */
+.kv { display: flex; flex-direction: column; }
+.kv__row { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px dotted var(--line-3); }
+.kv__row:last-child { border-bottom: 0; }
+.kv__k { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.kv__v { font-family: var(--mono); font-size: 11px; color: var(--ink); text-align: right; }
+.kv__v--adverse { color: var(--judgment); }
+
+.dep-table { width: 100%; border-collapse: collapse; }
+.dep-table th { text-align: left; font-family: var(--mono); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); font-weight: 400; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); }
+.dep-table td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line-2); font-family: var(--mono); font-size: 11px; color: var(--ink-2); vertical-align: top; }
+.dep-table td.adverse { color: var(--judgment); }
+
+/* Data snapshot: the uploaded table itself. A wide table scrolls inside its own
+   box — the page must never scroll sideways to read one of thirty columns. */
+.snapshot-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--surface-raised);
+}
+.snapshot-table { min-width: 100%; }
+.snapshot-table th, .snapshot-table td {
+  padding: 8px 14px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line-2);
+}
+.snapshot-table thead th {
+  position: sticky; top: 0;
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--line);
+}
+.snapshot-table tbody tr:last-child td { border-bottom: 0; }
+.snapshot-table tbody tr:hover td { background: var(--surface-sunken); }
+/* The row number is an index into the file, not data — it reads as apparatus. */
+.snapshot-table__rownum { color: var(--faint); text-align: right; width: 46px; }
+.snapshot-table__col--highlight { background: var(--judgment-bg); color: var(--judgment-ink); }
+.snapshot-table thead th.snapshot-table__col--highlight { color: var(--judgment); }
+/* A null is a fact, shown as one rather than as a blank that reads as a bug. */
+.snapshot-table__cell--null { color: var(--stale); font-style: italic; }
+
+/* ── Progress ───────────────────────────────────────────────────────────── */
+
+.progress-determinate, .progress-indeterminate { height: 4px; background: #E5E1D8; border-radius: 2px; overflow: hidden; max-width: 100%; }
+.progress-determinate > span { display: block; height: 4px; background: var(--ink); border-radius: 2px; transition: width .4s cubic-bezier(.2, .7, .2, 1); }
+/* No fraction is known, so the bar says "working" without inventing a percentage. */
+.progress-indeterminate > span {
+  display: block; height: 4px; width: 34%; border-radius: 2px; background: var(--ink);
+  animation: vSlide 1.5s cubic-bezier(.4, 0, .6, 1) infinite;
+}
+@keyframes vSlide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-indeterminate > span { animation: vPulse 1.6s ease-in-out infinite; width: 100%; }
+}
+
+/* ── Column dossier ────────────────────────────────────────────────────── */
+
+.dossier { flex: 1; min-width: 0; padding: 26px 34px 34px; overflow-y: auto; display: flex; flex-direction: column; gap: 26px; }
+.dossier__cols { display: flex; gap: 8px; flex-wrap: wrap; }
+.dossier__grid { display: flex; gap: 34px; flex-wrap: wrap; align-items: flex-start; }
+.dossier__panel { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 11px; }
+.stage-tag { font-family: var(--mono); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.dossier-expander { border: 1px solid var(--line); border-radius: 2px; background: var(--surface-raised); }
+.dossier-expander > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 10px 14px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dossier-expander > summary::-webkit-details-marker { display: none; }
+.dossier-expander > summary::before { content: '▸'; color: var(--faint); font-size: 10px; }
+.dossier-expander[open] > summary::before { content: '▾'; }
+.dossier-expander__body { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.dossier-expander--nested { margin-top: 8px; }
+.dossier-row-sample__head--highlight { color: var(--judgment); }
+.dossier-row-sample__cell--highlight { background: var(--judgment-bg); color: var(--judgment-ink); }
+
+/* ── Pipeline screen ────────────────────────────────────────────────────── */
+
+.pipeline { flex: 1; padding: 30px 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 26px; }
+.stage-card { border: 1px solid var(--line); background: var(--surface-raised); border-radius: 2px; padding: 18px 22px; display: flex; align-items: flex-start; gap: 20px; }
+.stage-card__n { width: 34px; flex: none; font-family: var(--mono); font-size: 12px; color: var(--faint); padding-top: 3px; }
+.stage-card__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.stage-card__title { font-family: var(--serif); font-size: 19px; line-height: 1.4; color: var(--ink); }
+.stage-card__subprogress { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+.stage-card__subprogress--hidden { display: none; }
+.stage-card__log { font-family: var(--mono); font-size: 10.5px; line-height: 1.7; color: var(--muted); background: var(--surface-inset); border: 1px solid var(--line-2); border-radius: 2px; padding: 9px 11px; max-height: 120px; overflow-y: auto; white-space: pre-wrap; }
+.stage-card__actions { flex: none; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+
+/* ── Run picker ─────────────────────────────────────────────────────────── */
+
+.masthead { width: 1440px; max-width: 100%; display: flex; flex-direction: column; gap: 14px; padding: 8px 0 4px; }
+.masthead h1 { font-family: var(--serif); font-weight: 500; font-size: 52px; line-height: 1.06; letter-spacing: -0.01em; margin: 0; }
+.masthead p { font-family: var(--serif); font-size: 20px; line-height: 1.55; color: var(--ink-3); margin: 0; max-width: 1020px; text-wrap: pretty; }
+
+.run-row { display: flex; align-items: center; gap: 20px; padding: 16px 8px; border-top: 1px solid var(--line); }
+.run-row__name { flex: 1; min-width: 0; }
+
+/* ── Empty states: a line plus a single action. No illustrations. ───────── */
+
+.empty { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; padding: 8px 0; }
+.empty__copy { font-family: var(--serif); font-size: 17px; line-height: 1.5; color: var(--muted); max-width: 620px; text-wrap: pretty; }
+
+/* A refused action is the only channel that says why nothing changed, and the
+   frame below is 900px tall — so the notice sticks to the top rather than
+   scrolling away above a screen the reviewer is still reading. */
+.flash {
+  width: 1440px; max-width: 100%;
+  border: 1px solid var(--judgment-line);
+  background: var(--judgment-bg);
+  color: var(--judgment-ink);
+  border-radius: 2px;
+  padding: 11px 26px;
+  font-size: 13px;
+  position: sticky;
+  top: 10px;
+  z-index: 30;
+  box-shadow: 0 6px 18px -12px rgba(26, 26, 24, .45);
+}
+
+/* ── Responsive tiers ───────────────────────────────────────────────────── */
+
+/* Rail blocks are laid out by class, not by an inline style, so the tier rules
+   below can hide them — an inline `display` would out-specify any stylesheet. */
+.rail__block { display: flex; flex-direction: column; }
+.rail__initials { display: none; }
+
+@media (max-width: 1439px) {
+  .frame, .resume, .masthead, .flash { width: 100%; }
+  .apparatus { width: 320px; }
+  /* Narrows with the apparatus, for the same reason: below the design width the
+     graph beside it is the thing being squeezed, and it is the thing being read. */
+  .node-detail { width: 380px; padding: 26px; }
+  .queue { width: 232px; }
+  /* The rail collapses to lane initials and counts; full labels on hover. */
+  .rail { width: 56px; padding: 22px 8px; align-items: center; gap: 18px; }
+  .rail__full { display: none; }
+  .rail__initials { display: flex; flex-direction: column; gap: 16px; align-items: center; }
+}
+
+@media (max-width: 1439px) {
+  .transcript { width: 56%; }
+}
+
+@media (max-width: 1179px) {
+  .transcript { width: 52%; }
+  .transcript__body, .transcript__foot { padding-left: 22px; padding-right: 22px; }
+  .artefact { padding: 22px; }
+  /* The design calls for a slide-over here. A server-rendered panel has no
+     open/closed state to hang that on, and a permanently overlapping panel would
+     cover the candidate it annotates — so the apparatus stays in flow, narrower.
+     Deviation is noted in verity_web/README.md. */
+  .apparatus { width: 286px; padding: 24px 22px; }
+  .apparatus .note__text { font-size: 15px; }
+  .reading { padding: 24px 26px; }
+  /* The trace rail switches from 8 across to 4 across in two rows. */
+  .stations { flex-wrap: wrap; row-gap: 24px; }
+  .station { flex: 0 0 25%; }
+  .stations__line { display: none; }
+  .drafts { width: 260px; }
+  .queue { width: 226px; }
+}
+
+@media (max-width: 959px) {
+  .frame { height: auto; min-height: 900px; }
+  .frame__body { flex-direction: column; }
+  .rail, .apparatus, .queue, .drafts, .authoring, .transcript { width: 100%; }
+  .transcript { border-right: 0; border-bottom: 1px solid var(--line); }
+  .rail { align-items: stretch; padding: 20px 24px; }
+  .rail__initials { flex-direction: row; gap: 22px; }
+  .step { flex-direction: column; }
+  .station { flex: 0 0 50%; }
+  /* Rule authoring on a phone is not a use case worth supporting, and pretending
+     otherwise weakens the claim. Inspection stays readable; verdicts are hidden. */
+  .narrow-only { display: block; }
+  .reading__footer .verdicts { display: none; }
+}
+.narrow-only { display: none; }

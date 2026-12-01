@@ -1,0 +1,25 @@
+{# Never auto-hidden. Resumption without a visible reason is exactly the
+   "resumability false confidence" failure mode the paper names. #}
+<details class="resume" id="resume-banner" {{ 'open' if open_banner }}>
+  <summary>
+    <span>{{ resume_summary }}</span>
+    <span class="rule-v"></span>
+    <span style="color:var(--faint)">per-stage state, hashes, and what invalidated what</span>
+  </summary>
+  <div class="stage-list" id="stage-list">
+    {% for s in stage_states %}
+      <div class="stage-row">
+        <span class="stage-row__name">{{ s.num }}. {{ s.title }}</span>
+        <span class="stage-row__state stage-row__state--{{ s.state | replace(' ', '-') }}">
+          {% if s.state == 'running' %}<span class="pulse-dot"></span> {% endif %}{{ s.state }}
+        </span>
+        <span class="stage-row__hash">{{ s.hash or '—' }}</span>
+        <span class="stage-row__hash">{{ s.created_at or '' }}</span>
+        {% if s.state == 'running' and s.elapsed %}
+          <span class="stage-row__hash">{{ s.elapsed }}s</span>
+        {% endif %}
+        {% if s.reason %}<span class="stage-row__why">{{ s.reason }}</span>{% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</details>

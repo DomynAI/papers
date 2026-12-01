@@ -1,0 +1,575 @@
+{
+  "version": "L0.M.1.1",
+  "matrix": {
+    "PRIMARY_KEY": {
+      "applicable": [
+        "DUPLICATE_KEY",
+        "REFERENTIAL_INTEGRITY",
+        "ORPHANED_RECORD"
+      ],
+      "conditional": {
+        "TYPE_FORMAT_MISMATCH": "primary_key.is_string == true"
+      },
+      "excluded": [
+        "NULL_MANDATORY",
+        "STATISTICAL_OUTLIER",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "DOMAIN_CONSTRAINT",
+        "CONTROLLED_VOCAB",
+        "ENTITY_STATE",
+        "CONDITIONAL_VIOLATION",
+        "SIGN_CONVENTION",
+        "DERIVED_FIELD",
+        "LOGICAL_CONDITIONAL",
+        "UNIT_SCALE",
+        "RANGE_INVERSION",
+        "RATIO_PROPORTION",
+        "ORDERING_VIOLATION",
+        "FUTURE_DATE",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "MONOTONICITY",
+        "AGGREGATE_MISMATCH",
+        "TEMPORAL_JOIN",
+        "DUAL_SOURCE_GAP"
+      ]
+    },
+    "FOREIGN_KEY": {
+      "applicable": [
+        "TYPE_FORMAT_MISMATCH",
+        "REFERENTIAL_INTEGRITY",
+        "ORPHANED_RECORD"
+      ],
+      "conditional": {
+        "NULL_MANDATORY": "foreign_key.null_allowed == true",
+        "DUPLICATE_KEY": "foreign_key.unique_like == true"
+      },
+      "excluded": [
+        "STATISTICAL_OUTLIER",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "DOMAIN_CONSTRAINT",
+        "CONTROLLED_VOCAB",
+        "ENTITY_STATE",
+        "CONDITIONAL_VIOLATION",
+        "SIGN_CONVENTION",
+        "DERIVED_FIELD",
+        "LOGICAL_CONDITIONAL",
+        "UNIT_SCALE",
+        "RANGE_INVERSION",
+        "RATIO_PROPORTION",
+        "ORDERING_VIOLATION",
+        "FUTURE_DATE",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "MONOTONICITY",
+        "AGGREGATE_MISMATCH",
+        "TEMPORAL_JOIN",
+        "DUAL_SOURCE_GAP"
+      ]
+    },
+    "DATE_TIMESTAMP": {
+      "applicable": [
+        "NULL_MANDATORY",
+        "TYPE_FORMAT_MISMATCH",
+        "DOMAIN_CONSTRAINT",
+        "CONDITIONAL_VIOLATION",
+        "LOGICAL_CONDITIONAL",
+        "RANGE_INVERSION",
+        "ORDERING_VIOLATION",
+        "FUTURE_DATE",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "TEMPORAL_JOIN",
+        "DUAL_SOURCE_GAP"
+      ],
+      "conditional": {
+        "MONOTONICITY": "temporal.monotonicity == non_decreasing"
+      },
+      "excluded": [
+        "DUPLICATE_KEY",
+        "STATISTICAL_OUTLIER",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "CONTROLLED_VOCAB",
+        "ENTITY_STATE",
+        "SIGN_CONVENTION",
+        "DERIVED_FIELD",
+        "UNIT_SCALE",
+        "RATIO_PROPORTION",
+        "REFERENTIAL_INTEGRITY",
+        "ORPHANED_RECORD",
+        "AGGREGATE_MISMATCH"
+      ]
+    },
+    "NUMERIC_MEASURE": {
+      "applicable": [
+        "NULL_MANDATORY",
+        "STATISTICAL_OUTLIER",
+        "DOMAIN_CONSTRAINT",
+        "CONDITIONAL_VIOLATION",
+        "LOGICAL_CONDITIONAL",
+        "UNIT_SCALE",
+        "RATIO_PROPORTION"
+      ],
+      "conditional": {
+        "ORDERING_VIOLATION": "ordering_pair.exists == true",
+        "RANGE_INVERSION": "ordering_pair.exists == true",
+        "MONOTONICITY": "ordering_pair.exists == true",
+        "AGGREGATE_MISMATCH": "dataset.multi_table == true",
+        "DUAL_SOURCE_GAP": "dataset.multi_table == true"
+      },
+      "excluded": [
+        "DUPLICATE_KEY",
+        "TYPE_FORMAT_MISMATCH",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "CONTROLLED_VOCAB",
+        "ENTITY_STATE",
+        "SIGN_CONVENTION",
+        "DERIVED_FIELD",
+        "FUTURE_DATE",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "REFERENTIAL_INTEGRITY",
+        "ORPHANED_RECORD",
+        "TEMPORAL_JOIN"
+      ]
+    },
+    "SIGNED_NUMERIC": {
+      "applicable": [
+        "NULL_MANDATORY",
+        "STATISTICAL_OUTLIER",
+        "DOMAIN_CONSTRAINT",
+        "CONDITIONAL_VIOLATION",
+        "SIGN_CONVENTION",
+        "LOGICAL_CONDITIONAL",
+        "UNIT_SCALE",
+        "RATIO_PROPORTION"
+      ],
+      "conditional": {
+        "ORDERING_VIOLATION": "ordering_pair.exists == true",
+        "RANGE_INVERSION": "ordering_pair.exists == true",
+        "MONOTONICITY": "ordering_pair.exists == true",
+        "AGGREGATE_MISMATCH": "dataset.multi_table == true",
+        "DUAL_SOURCE_GAP": "dataset.multi_table == true"
+      },
+      "excluded": [
+        "DUPLICATE_KEY",
+        "TYPE_FORMAT_MISMATCH",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "CONTROLLED_VOCAB",
+        "ENTITY_STATE",
+        "DERIVED_FIELD",
+        "FUTURE_DATE",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "REFERENTIAL_INTEGRITY",
+        "ORPHANED_RECORD",
+        "TEMPORAL_JOIN"
+      ]
+    },
+    "PROBABILITY_SCORE": {
+      "applicable": [
+        "NULL_MANDATORY",
+        "DOMAIN_CONSTRAINT"
+      ],
+      "conditional": {
+        "STATISTICAL_OUTLIER": "probability_score.domain_pair == true"
+      },
+      "excluded": [
+        "DUPLICATE_KEY",
+        "TYPE_FORMAT_MISMATCH",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "CONTROLLED_VOCAB",
+        "ENTITY_STATE",
+        "CONDITIONAL_VIOLATION",
+        "SIGN_CONVENTION",
+        "DERIVED_FIELD",
+        "LOGICAL_CONDITIONAL",
+        "UNIT_SCALE",
+        "RANGE_INVERSION",
+        "RATIO_PROPORTION",
+        "ORDERING_VIOLATION",
+        "FUTURE_DATE",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "MONOTONICITY",
+        "REFERENTIAL_INTEGRITY",
+        "ORPHANED_RECORD",
+        "AGGREGATE_MISMATCH",
+        "TEMPORAL_JOIN",
+        "DUAL_SOURCE_GAP"
+      ]
+    },
+    "GEO_COORDINATE_LAT": {
+      "applicable": [
+        "NULL_MANDATORY",
+        "STATISTICAL_OUTLIER",
+        "DOMAIN_CONSTRAINT",
+        "UNIT_SCALE"
+      ],
+      "conditional": {},
+      "excluded": [
+        "DUPLICATE_KEY",
+        "TYPE_FORMAT_MISMATCH",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "CONTROLLED_VOCAB",
+        "ENTITY_STATE",
+        "CONDITIONAL_VIOLATION",
+        "SIGN_CONVENTION",
+        "DERIVED_FIELD",
+        "LOGICAL_CONDITIONAL",
+        "RANGE_INVERSION",
+        "RATIO_PROPORTION",
+        "ORDERING_VIOLATION",
+        "FUTURE_DATE",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "MONOTONICITY",
+        "REFERENTIAL_INTEGRITY",
+        "ORPHANED_RECORD",
+        "AGGREGATE_MISMATCH",
+        "TEMPORAL_JOIN",
+        "DUAL_SOURCE_GAP"
+      ]
+    },
+    "GEO_COORDINATE_LON": {
+      "applicable": [
+        "NULL_MANDATORY",
+        "STATISTICAL_OUTLIER",
+        "DOMAIN_CONSTRAINT",
+        "UNIT_SCALE"
+      ],
+      "conditional": {},
+      "excluded": [
+        "DUPLICATE_KEY",
+        "TYPE_FORMAT_MISMATCH",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "CONTROLLED_VOCAB",
+        "ENTITY_STATE",
+        "CONDITIONAL_VIOLATION",
+        "SIGN_CONVENTION",
+        "DERIVED_FIELD",
+        "LOGICAL_CONDITIONAL",
+        "RANGE_INVERSION",
+        "RATIO_PROPORTION",
+        "ORDERING_VIOLATION",
+        "FUTURE_DATE",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "MONOTONICITY",
+        "REFERENTIAL_INTEGRITY",
+        "ORPHANED_RECORD",
+        "AGGREGATE_MISMATCH",
+        "TEMPORAL_JOIN",
+        "DUAL_SOURCE_GAP"
+      ]
+    },
+    "CATEGORICAL_STATUS": {
+      "applicable": [
+        "NULL_MANDATORY",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "DOMAIN_CONSTRAINT",
+        "CONTROLLED_VOCAB",
+        "ENTITY_STATE",
+        "CONDITIONAL_VIOLATION",
+        "LOGICAL_CONDITIONAL"
+      ],
+      "conditional": {},
+      "excluded": [
+        "DUPLICATE_KEY",
+        "TYPE_FORMAT_MISMATCH",
+        "STATISTICAL_OUTLIER",
+        "SIGN_CONVENTION",
+        "DERIVED_FIELD",
+        "UNIT_SCALE",
+        "RANGE_INVERSION",
+        "RATIO_PROPORTION",
+        "ORDERING_VIOLATION",
+        "FUTURE_DATE",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "MONOTONICITY",
+        "REFERENTIAL_INTEGRITY",
+        "ORPHANED_RECORD",
+        "AGGREGATE_MISMATCH",
+        "TEMPORAL_JOIN",
+        "DUAL_SOURCE_GAP"
+      ]
+    },
+    "CODE_STANDARD": {
+      "applicable": [
+        "NULL_MANDATORY",
+        "TYPE_FORMAT_MISMATCH",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "DOMAIN_CONSTRAINT",
+        "CONTROLLED_VOCAB"
+      ],
+      "conditional": {
+        "REFERENTIAL_INTEGRITY": "dataset.multi_table_with_reference_vocab == true"
+      },
+      "excluded": [
+        "DUPLICATE_KEY",
+        "STATISTICAL_OUTLIER",
+        "ENTITY_STATE",
+        "CONDITIONAL_VIOLATION",
+        "SIGN_CONVENTION",
+        "DERIVED_FIELD",
+        "LOGICAL_CONDITIONAL",
+        "UNIT_SCALE",
+        "RANGE_INVERSION",
+        "RATIO_PROPORTION",
+        "ORDERING_VIOLATION",
+        "FUTURE_DATE",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "MONOTONICITY",
+        "ORPHANED_RECORD",
+        "AGGREGATE_MISMATCH",
+        "TEMPORAL_JOIN",
+        "DUAL_SOURCE_GAP"
+      ]
+    },
+    "FORMATTED_STRING": {
+      "applicable": [
+        "NULL_MANDATORY",
+        "TYPE_FORMAT_MISMATCH",
+        "DOMAIN_CONSTRAINT"
+      ],
+      "conditional": {
+        "DUPLICATE_KEY": "column.high_distinct_non_pk == true",
+        "FUTURE_DATE": "formatted_string.encodes_date_like_values == true"
+      },
+      "excluded": [
+        "STATISTICAL_OUTLIER",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "CONTROLLED_VOCAB",
+        "ENTITY_STATE",
+        "CONDITIONAL_VIOLATION",
+        "SIGN_CONVENTION",
+        "DERIVED_FIELD",
+        "LOGICAL_CONDITIONAL",
+        "UNIT_SCALE",
+        "RANGE_INVERSION",
+        "RATIO_PROPORTION",
+        "ORDERING_VIOLATION",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "MONOTONICITY",
+        "REFERENTIAL_INTEGRITY",
+        "ORPHANED_RECORD",
+        "AGGREGATE_MISMATCH",
+        "TEMPORAL_JOIN",
+        "DUAL_SOURCE_GAP"
+      ]
+    },
+    "IDENTIFIER_STRING": {
+      "applicable": [
+        "NULL_MANDATORY",
+        "TYPE_FORMAT_MISMATCH",
+        "REFERENTIAL_INTEGRITY",
+        "ORPHANED_RECORD",
+        "DUAL_SOURCE_GAP"
+      ],
+      "conditional": {
+        "DUPLICATE_KEY": "column.high_distinct_non_pk == true"
+      },
+      "excluded": [
+        "STATISTICAL_OUTLIER",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "DOMAIN_CONSTRAINT",
+        "CONTROLLED_VOCAB",
+        "ENTITY_STATE",
+        "CONDITIONAL_VIOLATION",
+        "SIGN_CONVENTION",
+        "DERIVED_FIELD",
+        "LOGICAL_CONDITIONAL",
+        "UNIT_SCALE",
+        "RANGE_INVERSION",
+        "RATIO_PROPORTION",
+        "ORDERING_VIOLATION",
+        "FUTURE_DATE",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "MONOTONICITY",
+        "AGGREGATE_MISMATCH",
+        "TEMPORAL_JOIN"
+      ]
+    },
+    "FREE_TEXT": {
+      "applicable": [],
+      "conditional": {
+        "NULL_MANDATORY": "column.null_rate == 0"
+      },
+      "excluded": [
+        "DUPLICATE_KEY",
+        "TYPE_FORMAT_MISMATCH",
+        "STATISTICAL_OUTLIER",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "DOMAIN_CONSTRAINT",
+        "CONTROLLED_VOCAB",
+        "ENTITY_STATE",
+        "CONDITIONAL_VIOLATION",
+        "SIGN_CONVENTION",
+        "DERIVED_FIELD",
+        "LOGICAL_CONDITIONAL",
+        "UNIT_SCALE",
+        "RANGE_INVERSION",
+        "RATIO_PROPORTION",
+        "ORDERING_VIOLATION",
+        "FUTURE_DATE",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "MONOTONICITY",
+        "REFERENTIAL_INTEGRITY",
+        "ORPHANED_RECORD",
+        "AGGREGATE_MISMATCH",
+        "TEMPORAL_JOIN",
+        "DUAL_SOURCE_GAP"
+      ]
+    },
+    "URL_LINK": {
+      "applicable": [
+        "NULL_MANDATORY",
+        "TYPE_FORMAT_MISMATCH"
+      ],
+      "conditional": {},
+      "excluded": [
+        "DUPLICATE_KEY",
+        "STATISTICAL_OUTLIER",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "DOMAIN_CONSTRAINT",
+        "CONTROLLED_VOCAB",
+        "ENTITY_STATE",
+        "CONDITIONAL_VIOLATION",
+        "SIGN_CONVENTION",
+        "DERIVED_FIELD",
+        "LOGICAL_CONDITIONAL",
+        "UNIT_SCALE",
+        "RANGE_INVERSION",
+        "RATIO_PROPORTION",
+        "ORDERING_VIOLATION",
+        "FUTURE_DATE",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "MONOTONICITY",
+        "REFERENTIAL_INTEGRITY",
+        "ORPHANED_RECORD",
+        "AGGREGATE_MISMATCH",
+        "TEMPORAL_JOIN",
+        "DUAL_SOURCE_GAP"
+      ]
+    },
+    "BOOLEAN": {
+      "applicable": [
+        "NULL_MANDATORY",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "CONTROLLED_VOCAB",
+        "CONDITIONAL_VIOLATION",
+        "LOGICAL_CONDITIONAL"
+      ],
+      "conditional": {},
+      "excluded": [
+        "DUPLICATE_KEY",
+        "TYPE_FORMAT_MISMATCH",
+        "STATISTICAL_OUTLIER",
+        "DOMAIN_CONSTRAINT",
+        "ENTITY_STATE",
+        "SIGN_CONVENTION",
+        "DERIVED_FIELD",
+        "UNIT_SCALE",
+        "RANGE_INVERSION",
+        "RATIO_PROPORTION",
+        "ORDERING_VIOLATION",
+        "FUTURE_DATE",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "MONOTONICITY",
+        "REFERENTIAL_INTEGRITY",
+        "ORPHANED_RECORD",
+        "AGGREGATE_MISMATCH",
+        "TEMPORAL_JOIN",
+        "DUAL_SOURCE_GAP"
+      ]
+    },
+    "DERIVED_NUMERIC": {
+      "applicable": [
+        "NULL_MANDATORY",
+        "STATISTICAL_OUTLIER",
+        "DOMAIN_CONSTRAINT",
+        "CONDITIONAL_VIOLATION",
+        "DERIVED_FIELD",
+        "UNIT_SCALE",
+        "RATIO_PROPORTION"
+      ],
+      "conditional": {
+        "SIGN_CONVENTION": "derived_numeric.sign_constraint == true",
+        "ORDERING_VIOLATION": "ordering_pair.exists == true",
+        "MONOTONICITY": "ordering_pair.exists == true",
+        "AGGREGATE_MISMATCH": "dataset.multi_table == true",
+        "DUAL_SOURCE_GAP": "dataset.multi_table == true"
+      },
+      "excluded": [
+        "DUPLICATE_KEY",
+        "TYPE_FORMAT_MISMATCH",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "CONTROLLED_VOCAB",
+        "ENTITY_STATE",
+        "LOGICAL_CONDITIONAL",
+        "RANGE_INVERSION",
+        "FUTURE_DATE",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "REFERENTIAL_INTEGRITY",
+        "ORPHANED_RECORD",
+        "TEMPORAL_JOIN"
+      ]
+    },
+    "UNKNOWN": {
+      "applicable": [],
+      "conditional": {},
+      "excluded": [
+        "NULL_MANDATORY",
+        "DUPLICATE_KEY",
+        "TYPE_FORMAT_MISMATCH",
+        "STATISTICAL_OUTLIER",
+        "NOVEL_CATEGORY",
+        "CARDINALITY_SHIFT",
+        "DOMAIN_CONSTRAINT",
+        "CONTROLLED_VOCAB",
+        "ENTITY_STATE",
+        "CONDITIONAL_VIOLATION",
+        "SIGN_CONVENTION",
+        "DERIVED_FIELD",
+        "LOGICAL_CONDITIONAL",
+        "UNIT_SCALE",
+        "RANGE_INVERSION",
+        "RATIO_PROPORTION",
+        "ORDERING_VIOLATION",
+        "FUTURE_DATE",
+        "MISSING_PERIOD",
+        "CALENDAR_ALIGNMENT",
+        "MONOTONICITY",
+        "REFERENTIAL_INTEGRITY",
+        "ORPHANED_RECORD",
+        "AGGREGATE_MISMATCH",
+        "TEMPORAL_JOIN",
+        "DUAL_SOURCE_GAP"
+      ]
+    }
+  }
+}

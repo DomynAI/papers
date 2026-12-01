@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+jobs:
+  validate-names:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate branch name
+        env:
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+        run: |
+          if [[ "$BRANCH_NAME" == "main" ]]; then
+            exit 0
+          fi
+          if [[ ! "$BRANCH_NAME" =~ ^(feat|fix|docs|refactor|test|chore|ci|build|perf)/[a-z0-9]+([._/-][a-z0-9]+)*$ ]]; then
+            echo "::error::Invalid branch name: $BRANCH_NAME"
+            echo "Expected: <type>/<description>, for example feat/judge-prompt or fix/missing-config"
+            exit 1
+          fi
+
+      - name: Validate PR title
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [[ ! "$PR_TITLE" =~ ^(feat|fix|docs|refactor|test|chore|ci|build|perf)(\([a-z0-9._/-]+\))?(!)?:\ .+ ]]; then
+            echo "::error::Invalid PR title: $PR_TITLE"
+            echo "Expected Conventional Commits format, for example 'fix(scoring): handle empty answers'"
+            exit 1
+          fi
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version-file: .python-version
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked --all-groups
+      - name: Run tests
+        run: uv run pytest -v
+      - name: Run hooks
+        run: uv run pre-commit run --all-files --show-diff-on-failure

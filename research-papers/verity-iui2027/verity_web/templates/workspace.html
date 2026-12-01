@@ -1,0 +1,251 @@
+{% extends 'base.html' %}
+{% import '_partials/primitives.html' as p %}
+{% block title %}VERITY — {{ lane_labels[lane] }}{% endblock %}
+
+{% block body %}
+{% include '_partials/resume_banner.html' %}
+
+{# Concept 1e, the one element lifted from the conversational design: a dashboard
+   reports totals, an assistant reports what it could not do. #}
+<div class="handback" id="handback" style="width:1440px;max-width:100%">
+  <div class="handback__eyebrow">VERITY</div>
+  <p class="handback__body">{{ handback.did }}</p>
+  <p class="handback__body">{{ handback.unsettled }}</p>
+  <p class="handback__body">{{ handback.not_asking }}</p>
+  <div class="handback__chips">
+    {% for chip in handback.chips %}<span class="chip--meta">{{ chip }}</span>{% endfor %}
+  </div>
+</div>
+
+<div class="frame" data-run="{{ run_id }}" data-lane="{{ lane }}"
+     data-selected="{{ selected.rule_id if selected else '' }}">
+  {% include '_partials/frame_header.html' %}
+
+  <div class="frame__body">
+
+    {# ── Contents rail ─────────────────────────────────────────────────── #}
+    <nav class="rail" aria-label="Contents">
+      <div class="rail__initials">
+        {% for l in lanes %}
+          <a href="{{ url_for('workspace', run_id=run_id, lane=l) }}"
+             title="{{ lane_labels[l] }} · {{ counts[l] }}"
+             class="meta" style="border:0;text-align:center;line-height:1.7;
+             {{ 'color:var(--ink);font-weight:600' if l == lane }}">
+            {{ lane_labels[l][0] }}<br>{{ counts[l] }}</a>
+        {% endfor %}
+      </div>
+
+      <div class="rail__full rail__block" style="gap:11px">
+        <div class="eyebrow">Contents</div>
+        {% for l in lanes %}
+          <a class="lane-row" data-lane="{{ l }}" aria-current="{{ 'true' if l == lane else 'false' }}"
+             href="{{ url_for('workspace', run_id=run_id, lane=l) }}" style="border-bottom:1px dotted var(--line-3)">
+            <span>{{ lane_labels[l] }}</span>
+            <span class="lane-row__count">{{ counts[l] }}</span>
+          </a>
+        {% endfor %}
+        {# Listed only when there is work in it — an always-empty lane is noise. #}
+        {% if drafts %}
+          <a class="lane-row lane-row--drafts" data-lane="{{ drafts_lane }}"
+             aria-current="{{ 'true' if lane == drafts_lane else 'false' }}"
+             href="{{ url_for('workspace', run_id=run_id, lane=drafts_lane) }}"
+             style="border-bottom:1px dotted var(--line-3)">
+            <span>{{ lane_labels[drafts_lane] }}</span>
+            <span class="lane-row__count">{{ drafts | length }}</span>
+          </a>
+        {% endif %}
+      </div>
+
+      <div class="rail__full rail__block" style="gap:9px">
+        <div class="eyebrow">Progress</div>
+        <div style="font-family:var(--serif);font-size:15px;line-height:1.5;color:var(--ink-3)">
+          {{ resolved }} of {{ total }} candidates resolved.
+          {{ blocking | length }} unresolved preview{{ '' if blocking|length == 1 else 's' }} block sealing.
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" style="width:{{ ((resolved / total * 100) if total else 0) | round(1) }}%"></div>
+        </div>
+      </div>
+
+      <div class="rail__full rail__block" style="gap:7px">
+        <div class="eyebrow">Filter</div>
+        <div style="font-size:13px;color:var(--muted);line-height:1.9">
+          column · family<br>source · action<br>preview state
+        </div>
+      </div>
+    </nav>
+
+    {# ── Reading column ────────────────────────────────────────────────── #}
+    <section class="reading" aria-labelledby="lane-heading">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <h2 class="lane-heading" id="lane-heading">{{ lane_labels[lane] }}</h2>
+        <p class="lane-policy">{{ lane_policy[lane] }}</p>
+        {% if members and not state.sealed %}
+          <div class="verdicts" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <form method="post" action="{{ url_for('bulk_verdict', run_id=run_id) }}">
+              <input type="hidden" name="lane" value="{{ lane }}">
+              <button class="btn btn--primary" name="action" value="keep">Keep all</button>
+            </form>
+            <form method="post" action="{{ url_for('bulk_verdict', run_id=run_id) }}">
+              <input type="hidden" name="lane" value="{{ lane }}">
+              <button class="btn" name="action" value="reject">Reject all</button>
+            </form>
+          </div>
+        {% endif %}
+      </div>
+
+      {% if lane == drafts_lane and not drafts %}
+        <div class="empty" style="flex:1">
+          <div class="empty__copy">Nothing is part-way through. Rules you add and mined rules you
+          start changing appear here until their executable form is approved.</div>
+          <a class="btn" href="{{ url_for('author', run_id=run_id, rule_id='new') }}">Add a rule</a>
+        </div>
+      {% elif lane == drafts_lane %}
+        <ul class="candidates" aria-label="Drafts">
+          {% for d in drafts %}
+            <li class="draft-row">
+              <div class="draft-row__body">
+                <div class="draft-row__nl">{{ d.natural_language or '(no statement drafted yet)' }}</div>
+                <div class="predicate">{{ d.predicate or 'no predicate drafted' }}</div>
+                <div class="candidate__meta">
+                  {% if d.approved %}
+                    <span class="tag tag--keep">Approved{{ ' · unverified' if d.unverified }}</span>
+                  {% elif d.unexecutable %}
+                    <span class="tag tag--modify">Approvable unverified</span>
+                  {% elif d.blocked %}
+                    <span class="tag tag--unvisited">Needs a preview</span>
+                  {% else %}
+                    <span class="tag tag--visited">Ready to approve</span>
+                  {% endif %}
+                  <span>{{ d.rule_id }}</span>
+                  <span>{{ 'added by you' if d.added else 'modified · ' ~ lane_labels[d.lane] | lower }}</span>
+                  <span>revision {{ d.version }}</span>
+                  {% if d.preview and d.preview.failed %}
+                    <span style="color:var(--judgment)">preview could not run</span>
+                  {% endif %}
+                </div>
+              </div>
+              {% if not state.sealed %}
+                <div class="draft-row__acts">
+                  <a class="btn" href="{{ url_for('author', run_id=run_id, rule_id=d.rule_id) }}">Open</a>
+                  {# Discarding drops the draft; a mined rule survives it, an addition does not. #}
+                  <form method="post"
+                        action="{{ url_for('author_discard', run_id=run_id, rule_id=d.rule_id) }}">
+                    <input type="hidden" name="redirect_to" value="drafts">
+                    <button class="btn" type="submit">Discard</button>
+                  </form>
+                </div>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% elif members %}
+        <ul class="candidates" id="candidates" role="listbox" aria-label="{{ lane_labels[lane] }} candidates">
+          {% for c in members %}
+            <li>
+              <button class="candidate" role="option" data-rule="{{ c.rule_id }}"
+                      data-status="{{ state.status_of(c.rule_id) }}"
+                      aria-selected="{{ 'true' if selected and c.rule_id == selected.rule_id else 'false' }}">
+                <span class="candidate__num">{{ '%02d' % loop.index }}</span>
+                <span class="candidate__body">
+                  <span class="candidate__nl">{{ c.natural_language or '(no statement recorded)' }}</span>
+                  <span class="candidate__meta">
+                    {{ p.status_tag(state, c.rule_id) }}
+                    <span>{{ c.rule_id }}</span>
+                    <span>{{ c.display_family }}</span>
+                    <span class="candidate__mark">{{ c.mark }}</span>
+                  </span>
+                </span>
+                <span class="candidate__agree">
+                  {{ p.ticks(c.stability) }}
+                  <span class="ticks-label">{{ c.stability.label }}</span>
+                </span>
+              </button>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="empty" style="flex:1">
+          {% if lane == 'NEEDS_JUDGMENT' %}
+            <div class="empty__copy">Nothing is waiting on your judgment. {{ resolved }} candidates
+            are resolved.</div>
+            <a class="btn" href="{{ url_for('workspace', run_id=run_id, lane='CONFIRMED') }}">
+              Review {{ lane_labels['CONFIRMED'] }} as a batch</a>
+          {% elif lane == 'SUPPRESSED' %}
+            <div class="empty__copy">Nothing was deferred in this run.</div>
+          {% else %}
+            <div class="empty__copy">No candidates in this lane for the current filters.</div>
+            <a class="btn" href="{{ url_for('workspace', run_id=run_id, lane='NEEDS_JUDGMENT') }}">
+              Clear filters</a>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      <div class="reading__footer">
+        {{ p.seal_caveat() }}
+        {% if state.sealed %}
+          <span class="meta">sealed — read-only</span>
+        {% elif selected %}
+          <div class="verdicts" style="display:flex;gap:8px;align-items:center">
+            {% if lane != 'NEEDS_JUDGMENT' %}
+              {# Nothing is deleted: a suppressed candidate is promotable from here. #}
+              <form method="post" action="{{ url_for('verdict', run_id=run_id) }}">
+                <input type="hidden" name="rule_id" value="{{ selected.rule_id }}">
+                <input type="hidden" name="lane" value="{{ lane }}">
+                <input type="hidden" name="to" value="NEEDS_JUDGMENT">
+                <button class="btn" name="action" value="lane_move" data-key="j">
+                  <span class="btn-key">J</span><span class="btn-label">Needs judgment</span></button>
+              </form>
+            {% endif %}
+            {% if state.resolved(selected.rule_id) %}
+              <form method="post" action="{{ url_for('verdict', run_id=run_id) }}">
+                <input type="hidden" name="rule_id" value="{{ selected.rule_id }}">
+                <input type="hidden" name="lane" value="{{ lane }}">
+                <button class="btn" name="action" value="unresolve">
+                  <span class="btn-label">Undo {{ state.action_of(selected.rule_id) }}</span></button>
+              </form>
+            {% endif %}
+            <form method="post" action="{{ url_for('verdict', run_id=run_id) }}">
+              <input type="hidden" name="rule_id" value="{{ selected.rule_id }}">
+              <input type="hidden" name="lane" value="{{ lane }}">
+              <button class="btn" name="action" value="reject" data-key="r">
+                <span class="btn-key">R</span><span class="btn-label">Reject</span></button>
+            </form>
+            <a class="btn" data-key="m"
+               href="{{ url_for('author', run_id=run_id, rule_id=selected.rule_id) }}">
+              <span class="btn-key">M</span><span class="btn-label">Modify…</span></a>
+            <form method="post" action="{{ url_for('verdict', run_id=run_id) }}">
+              <input type="hidden" name="rule_id" value="{{ selected.rule_id }}">
+              <input type="hidden" name="lane" value="{{ lane }}">
+              <button class="btn btn--primary" name="action" value="keep" data-key="k">
+                <span class="btn-key">K</span><span class="btn-label">Keep</span></button>
+            </form>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+
+    {# ── Margin apparatus ──────────────────────────────────────────────── #}
+    {% with %}
+      {% include '_partials/apparatus.html' %}
+    {% endwith %}
+  </div>
+</div>
+
+<div style="width:1440px;max-width:100%;display:flex;gap:36px">
+  <div style="flex:1;display:flex;flex-direction:column;gap:7px">
+    <div class="eyebrow">Keyboard</div>
+    <div class="meta" style="line-height:1.9">↑ ↓ move selection · → open inspection ·
+      1–8 jump to a trace step · K keep · M modify · R reject · J move to needs judgment ·
+      shift + enter opens evidence · Esc closes panels</div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;gap:7px">
+    <div class="eyebrow">Agreement, without probability</div>
+    <div style="font-size:14px;line-height:1.6;color:var(--ink-3)">One square per
+    self-consistency draft. Filled squares are drafts that agreed on the canonical predicate; the
+    label reads a count, never a probability that the rule is correct.</div>
+  </div>
+</div>
+
+<div class="narrow-only flash">Sealing requires a wider window.</div>
+{% endblock %}

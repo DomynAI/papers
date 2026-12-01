@@ -1,0 +1,188 @@
+{% extends 'base.html' %}
+{% import '_partials/primitives.html' as p %}
+{% import '_partials/dossier.html' as dossier_macro %}
+{% import '_partials/snapshot.html' as snapshot_macro %}
+{% block title %}VERITY — {{ candidate.rule_id }}{% endblock %}
+
+{% block body %}
+<div class="frame" data-run="{{ run_id }}" data-rule="{{ candidate.rule_id }}">
+  {% include '_partials/frame_header.html' %}
+
+  <div class="frame__body">
+
+    {# ── Queue rail. Collapsed lanes stay visible as counts, never hidden. #}
+    <nav class="queue" aria-label="Queue">
+      <div class="queue__head">
+        <div class="eyebrow">Queue · {{ lane_labels[lane] }}</div>
+        <div class="queue__sort">{{ queue | length }} candidates, sorted by draft agreement</div>
+      </div>
+      <ul class="queue__list" role="listbox" aria-label="{{ lane_labels[lane] }} queue">
+        {% for c in queue %}
+          <li>
+            <a class="queue-row" role="option" style="border-bottom:1px solid var(--line)"
+               aria-current="{{ 'true' if c.rule_id == candidate.rule_id else 'false' }}"
+               aria-selected="{{ 'true' if c.rule_id == candidate.rule_id else 'false' }}"
+               href="{{ url_for('inspection', run_id=run_id, rule_id=c.rule_id, view=view) }}">
+              <span class="queue-row__top">
+                <span class="meta">{{ c.rule_id }}</span>
+                {{ p.ticks(c.stability, 'ticks--sm') }}
+              </span>
+              <span class="queue-row__short">{{ c.short_nl }}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+      <div class="queue__foot">
+        {% for l in lanes %}
+          {% if l != lane %}
+            {{ lane_labels[l] | upper }} · {{ counts[l] }}
+            {{- ' collapsed' if l == 'SUPPRESSED' else ' batch-glance' }}<br>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </nav>
+
+    <div class="detail">
+      {# ── Rule header: the five things plausible prose can hide. ─────── #}
+      <div class="detail__head">
+        <div class="detail__idline">
+          <span>{{ candidate.rule_id }}</span><span>·</span>
+          <span>{{ candidate.display_family }}</span><span>·</span>
+          <span style="color:var(--judgment)">{{ lane_labels[lane] | lower }}</span>
+          <span>·</span><span>{{ candidate.severity | lower }}</span>
+        </div>
+        <div class="detail__nl">{{ candidate.natural_language }}</div>
+        <div class="fields">
+          {{ p.field_chip('columns', candidate.form.columns, 'columns' in candidate.contested) }}
+          {{ p.field_chip('operator', candidate.form.operator, 'operator' in candidate.contested) }}
+          {{ p.field_chip('direction', candidate.form.direction, 'direction' in candidate.contested) }}
+          {{ p.field_chip('threshold', candidate.form.threshold, 'threshold' in candidate.contested) }}
+          {{ p.field_chip('negation', candidate.form.negation, 'negation' in candidate.contested) }}
+          {{ p.field_chip('scope', candidate.form.scope, 'scope' in candidate.contested) }}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:20px">
+          <div class="tabs" role="tablist" aria-label="Inspection views">
+            <a class="tab" role="tab" aria-selected="{{ 'true' if view == 'trace' else 'false' }}"
+               href="{{ url_for('inspection', run_id=run_id, rule_id=candidate.rule_id) }}">Audit trace</a>
+            <a class="tab" role="tab" aria-selected="{{ 'true' if view == 'field' else 'false' }}"
+               href="{{ url_for('inspection', run_id=run_id, rule_id=candidate.rule_id, view='field') }}">Provenance field</a>
+            <a class="tab" role="tab" aria-selected="{{ 'true' if view == 'columns' else 'false' }}"
+               href="{{ url_for('inspection', run_id=run_id, rule_id=candidate.rule_id, view='columns') }}">
+              Columns{% if candidate.columns %} · {{ candidate.columns | length }}{% endif %}</a>
+            <a class="tab" role="tab" aria-selected="{{ 'true' if view == 'table' else 'false' }}"
+               href="{{ url_for('inspection', run_id=run_id, rule_id=candidate.rule_id, view='table') }}">Evidence table</a>
+            {# The data itself. Every other tab shows what was derived from it. #}
+            <a class="tab" role="tab" aria-selected="{{ 'true' if view == 'data' else 'false' }}"
+               href="{{ url_for('inspection', run_id=run_id, rule_id=candidate.rule_id, view='data') }}">Data snapshot</a>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <a class="btn" href="{{ url_for('workspace', run_id=run_id, lane=lane, rule=candidate.rule_id) }}">Back to workspace</a>
+            <a class="btn btn--primary" href="{{ url_for('author', run_id=run_id, rule_id=candidate.rule_id) }}">Modify…</a>
+          </div>
+        </div>
+      </div>
+
+      {% if view == 'trace' %}
+        {% if candidate.audit %}
+          {# ── Audit rail: divergence is visible before you click anything. ── #}
+          <div class="rail-trace">
+            <div class="eyebrow" style="margin-bottom:18px">
+              Audit trace · {{ candidate.audit | length }} steps ·
+              {{ candidate.stability.n_drafts }} draft{{ '' if candidate.stability.n_drafts == 1 else 's' }} each
+            </div>
+            <div class="stations" role="tablist" aria-label="Audit steps" id="stations">
+              <div class="stations__line"></div>
+              {% for s in candidate.audit %}
+                <button class="station {{ 'station--split' if candidate.stability.is_split(s.index) }}"
+                        role="tab" data-step="{{ s.index }}"
+                        aria-selected="{{ 'true' if s.index == step_index else 'false' }}"
+                        aria-label="Step {{ s.index }}, {{ s.label }}, {{ candidate.stability.step_label(s.index) }}">
+                  <span class="station__dot"></span>
+                  <span class="station__label">{{ s.label }}</span>
+                  {{ p.step_ticks(candidate.stability, s.index) }}
+                </button>
+              {% endfor %}
+            </div>
+          </div>
+          <div id="step-slot" style="flex:1;min-height:0;display:flex">
+            {% if step %}{% include '_partials/step_detail.html' %}{% endif %}
+          </div>
+        {% else %}
+          <div class="step">
+            <div class="empty">
+              <div class="empty__copy">The evidence artefact for this candidate is missing or stale.
+              The candidate stays unresolved until you refresh it, edit the rule, or reject it.</div>
+              <a class="btn" href="{{ url_for('inspection', run_id=run_id, rule_id=candidate.rule_id) }}">Refresh evidence</a>
+            </div>
+          </div>
+        {% endif %}
+
+      {% elif view == 'field' %}
+        {% include '_partials/provenance_field.html' %}
+
+      {% elif view == 'columns' %}
+        {# Provenance that reaches back through every stage, not only stage 5. #}
+        <div class="dossier">
+          {% if candidate.columns | length > 1 %}
+            <div class="dossier__cols">
+              <span class="field-key" style="align-self:center">Columns in this rule</span>
+              <a class="btn {{ 'btn--primary' if not focus_column }}"
+                 href="{{ url_for('inspection', run_id=run_id, rule_id=candidate.rule_id, view='columns') }}">All</a>
+              {% for c in candidate.columns %}
+                <a class="btn {{ 'btn--primary' if focus_column == c }}"
+                   href="{{ url_for('inspection', run_id=run_id, rule_id=candidate.rule_id, view='columns', column=c) }}">{{ c }}</a>
+              {% endfor %}
+            </div>
+          {% endif %}
+          {% for d in dossiers %}
+            <div style="display:flex;flex-direction:column;gap:20px">
+              <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
+                <h3 class="section__title" style="font-family:var(--mono);font-size:19px">{{ d.column }}</h3>
+                <a class="meta" href="{{ url_for('columns_screen', run_id=run_id, column=d.column) }}">
+                  open full dossier</a>
+              </div>
+              {{ dossier_macro.dossier(run_id, d) }}
+            </div>
+          {% endfor %}
+          {% if not dossiers %}
+            <div class="empty">
+              <div class="empty__copy">This candidate records no columns, so there is no
+              per-column evidence to show.</div>
+            </div>
+          {% endif %}
+        </div>
+
+      {% elif view == 'data' %}
+        {# Checking a rule against a description of the data is not the same as
+           checking it against the data. This is the shortest path to the latter. #}
+        <div class="seal">
+          <div class="eyebrow">The table as uploaded · {{ ws.table_name }}</div>
+          {{ snapshot_macro.snapshot_table(snap, 'columns this rule constrains are marked') }}
+        </div>
+
+      {% else %}
+        {# The graph is not the only path: the same sources as an accessible table. #}
+        <div class="seal">
+          <div class="eyebrow">Every source that bears on this candidate</div>
+          <table class="stance-table">
+            <thead>
+              <tr><th>Source</th><th>Stance</th><th>What it records</th><th>Caution</th><th>Artefact</th></tr>
+            </thead>
+            <tbody>
+              {% for e in candidate.evidence %}
+                <tr>
+                  <td>{{ e.title }}</td>
+                  <td class="stance stance--{{ e.stance }}" style="text-align:left">{{ e.stance_text }}</td>
+                  <td>{{ e.body }}</td>
+                  <td style="color:var(--prose);font-family:var(--serif);font-style:italic">{{ e.caution }}</td>
+                  <td class="meta">{{ e.artefact }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

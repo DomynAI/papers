@@ -1,0 +1,156 @@
+[project]
+name = "verity"
+version = "0.1.0"
+description = "A system to create and execute data quality rules"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    # Web app (verity_web) — the single entry point, run_verity_web.py
+    "flask>=3.0",
+    "jinja2>=3.1",
+    # Artefact repository + schemas
+    "sqlalchemy>=2.0",
+    "pydantic>=2.0",
+    # Tabular core
+    "pandas>=2.0",
+    "pyarrow>=14.0",
+    "numpy>=1.24",
+    "scipy>=1.11",
+    # LLM gateway client
+    "openai>=1.30",
+    "httpx>=0.27",        # connection-pool limits for the parallel oracle calls
+    "python-dotenv>=1.0",
+    # Stage 0 ingest
+    "chardet>=5.0",
+    "openpyxl>=3.1",      # pandas engine for .xlsx sources
+    # Stage 1 profiling
+    "datasketch>=1.6",
+    "scikit-learn>=1.4",
+    # Stage 5 semantic consistency
+    "sentence-transformers>=3.0",
+    # Stage 7 rule execution + profiling queries
+    "duckdb>=1.0",
+    # Level 1 relationship discovery — single unified dependency engine.
+    # Pinned exactly: FD/AFD/PFD/DC output can differ across releases, so the
+    # exact version is the reproducibility contract.
+    "desbordante==2.4.1",
+]
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7.0",
+    "pytest>=9.1.1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+force-exclude = true
+extend-exclude = [".ipynb_checkpoints"]
+
+[tool.ruff.lint]
+# CPY001 is a preview rule; explicit-preview-rules enables only the preview rules listed by name
+preview = true
+explicit-preview-rules = true
+extend-select = ["CPY001"]
+select = [
+    "F",
+    "E",
+    "W",
+    "C90",
+    "I",
+    "N",
+    "D",
+    "UP",
+    "YTT",
+    "ANN",
+    "BLE",
+    "FBT",
+    "B",
+    "B9",
+    "A",
+    "C4",
+    "T10",
+    "EM",
+    "ISC",
+    "ICN",
+    "LOG",
+    "G",
+    "PT",
+    "RSE",
+    "RET",
+    "SLF",
+    "SIM",
+    "ARG",
+    "PTH",
+    "TRY",
+    "NPY",
+    "PERF",
+    "RUF",
+]
+ignore = [
+    # Missing docstring in public package
+    "D100",
+    # Missing docstring in public module
+    "D104",
+    # Not supported by Pydantic
+    "UP046",
+    # Not supported by enums
+    "RUF012",
+]
+
+[tool.ruff.lint.extend-per-file-ignores]
+"__init__.py" = ["F401"]
+# Tests can access private functions, and need no docstrings, annotations or copyright headers
+"tests/*" = ["D", "SLF001", "ANN", "CPY001"]
+# The pipeline and the review workspace produced the paper's runs. Fixing these rules
+# there would change how the code runs, so they are exempt to keep results identical.
+# New code (analysis/, tests/) follows every rule.
+"{verity_builder,verity_web}/**/*.py" = [
+    "ANN401", "ARG001", "ARG002", "B007", "B023", "B028", "B905", "BLE001", "C408", "C901",
+    "D301", "E402", "EM101", "EM102", "F841", "FBT001", "FBT002", "FBT003", "ISC004",
+    "N806", "N818", "PERF102", "PERF401", "RET504", "RUF001", "RUF005", "RUF046",
+    "RUF059", "SIM103", "SIM105", "SIM108", "SIM110", "SIM113", "SLF001", "TRY003",
+    "TRY004", "TRY300", "UP042",
+]
+
+[tool.ruff.lint.flake8-annotations]
+# `__init__` needs no `-> None` once its arguments are typed
+mypy-init-return = true
+
+[tool.ruff.lint.flake8-copyright]
+notice-rgx = "SPDX-FileCopyrightText: \\d{4} Domyn"
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.pyright]
+include = ["verity_builder", "verity_web", "analysis", "run_verity_web.py"]
+exclude = ["**/__pycache__", ".venv", "**/.*"]
+reportMissingImports = "error"
+reportMissingTypeStubs = false
+venvPath = "."
+venv = ".venv"
+
+[tool.hatch.build.targets.wheel]
+packages = ["verity_builder", "verity_web"]
+
+[tool.verity_builder]
+# Part of the artefact identity: a run is keyed on (snapshot_id, seed,
+# pipeline_version), so bumping this marks every earlier run stale.
+pipeline_version = "0.4.0"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+# Resolve dependencies as published before 28 June 2026. Every reported run (29 June
+# to 6 August 2026) recorded pandas 3.0.3, pyarrow 24.0.0 and chardet 7.4.3, and
+# pandas 3.0.4 appeared on 28 June, so the environment predates that day.
+exclude-newer = "2026-06-28T00:00:00Z"
+# The development tools are newer; they never run inside the method.
+exclude-newer-package = { pre-commit = "2026-11-30T00:00:00Z", pytest = "2026-11-30T00:00:00Z" }

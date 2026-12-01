@@ -1,0 +1,208 @@
+{% extends 'base.html' %}
+{% block title %}VERITY — pipeline{% endblock %}
+
+{% block body %}
+<div class="frame" style="height:auto;min-height:820px" data-poll="{{ url_for('stages_json', run_id=run_id) }}">
+  <div class="frame__header">
+    <div style="display:flex;align-items:baseline;gap:14px;min-width:0">
+      <a class="wordmark" href="{{ url_for('run_list') }}" style="border:0;color:var(--ink)">VERITY</a>
+      <span class="meta">{{ summary.table_name }} · {{ '{:,}'.format(summary.rows) }} rows · run {{ summary.short }}</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px">
+      <span class="meta" id="resume-summary">{{ resume_summary }}</span>
+      <a class="btn btn--tight" href="{{ url_for('symbolic_screen', run_id=run_id) }}">Symbolic</a>
+      <a class="btn btn--tight" href="{{ url_for('neuro_screen', run_id=run_id) }}">Neuro</a>
+      {% if has_candidates %}
+        <a class="btn btn--tight" href="{{ url_for('workspace', run_id=run_id) }}">Review</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="frame__body">
+    <div class="pipeline">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <h2 class="lane-heading">Pipeline</h2>
+        <p class="lane-policy">Stages produce the candidates the review workspace reads. Each one
+        records an artefact hash, so a resumed run states exactly what it reused and what it had to
+        recompute. A stage keeps running if you navigate away.</p>
+      </div>
+
+      {% if not llm_ready %}
+        <div class="caution caution--ruled">Contextual rule mining needs an oracle key
+        (<span class="meta">VERITY_LLM_API_KEY</span>). Every other stage, including assembling the
+        candidate list, runs without one.</div>
+      {% endif %}
+
+      {# Overall progress, so the screen answers "how far along is this run?" #}
+      <div style="display:flex;flex-direction:column;gap:9px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px">
+          <span class="eyebrow">Overall</span>
+          <span class="meta" id="overall-text">{{ n_sealed }} of {{ stage_states | length }} stages sealed</span>
+        </div>
+        <div class="progress-determinate" style="width:100%" role="progressbar"
+             aria-valuemin="0" aria-valuemax="100" id="overall-bar"
+             aria-valuenow="{{ (n_sealed / (stage_states | length) * 100) | round | int }}">
+          <span style="width:{{ (n_sealed / (stage_states | length) * 100) | round(1) }}%"></span>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:11px" id="stage-cards">
+        {% for s in stage_states %}
+          <div class="stage-card" data-stage="{{ s.stage_id }}">
+            <div class="stage-card__n">{{ s.num }}</div>
+            <div class="stage-card__body">
+              <div class="stage-card__title">{{ s.title }}</div>
+              <div class="meta" style="line-height:1.8">
+                <span class="stage-row__state stage-row__state--{{ s.state | replace(' ', '-') }}"
+                      data-role="state">
+                  {% if s.active %}<span class="pulse-dot"></span> {% endif %}{{ s.display_state or s.state }}
+                </span>
+                {% if s.hash %} · {{ s.hash }}{% endif %}
+                {% if s.created_at %} · {{ s.created_at }}{% endif %}
+                {% if s.active %} · <span data-role="elapsed">{{ s.elapsed | round | int }}s</span>{% endif %}
+              </div>
+
+              {# A stage that reports "N of M" gets a real bar; one that only names a
+                 phase gets a sweep. Never a fabricated percentage, and never a still
+                 screen while work is happening. #}
+              {% if s.active %}
+                <div data-role="progress">
+                  {{ progress_svg(s) | safe }}
+                </div>
+                <div class="meta" data-role="progress-text">{{ s.progress_text }}</div>
+                {% if s.total and s.stage_id != 'stage_l2' %}
+                  <div class="meta" data-role="count">{{ s.done }} of {{ s.total }}</div>
+                {% endif %}
+                {% if s.stage_id == 'stage_l2' %}
+                  <div class="stage-card__subprogress{% if s.subfraction is none and not s.subtext %} stage-card__subprogress--hidden{% endif %}" data-role="subprogress-block">
+                    <div class="progress-determinate" data-role="subprogress-bar" role="progressbar"
+                         aria-valuemin="0" aria-valuemax="100"
+                         aria-valuenow="{{ ((s.subfraction or 0) * 100) | round | int }}"
+                         style="width:300px">
+                      <span style="width:{{ ((s.subfraction or 0) * 100) | round(1) }}%"></span>
+                    </div>
+                    <div class="meta" data-role="subprogress-text">{{ s.subtext }}</div>
+                    <div class="meta" data-role="subprogress-count">{% if s.subtotal %}{{ s.subdone }} of {{ s.subtotal }}{% endif %}</div>
+                  </div>
+                {% endif %}
+              {% endif %}
+
+              {% if s.reason %}
+                <div class="meta" style="color:var(--judgment);line-height:1.7" data-role="reason">{{ s.reason }}</div>
+              {% endif %}
+              {% if s.log %}
+                <div class="stage-card__log" data-role="log">{% for line in s.log %}{{ line }}
+{% endfor %}</div>
+              {% endif %}
+
+              {# L2 configuration section #}
+              {% if s.stage_id == 'stage_l2' and s.state != 'running' %}
+                <details class="l2-config" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+                  <summary style="cursor:pointer;font-weight:500;margin-bottom:12px">Configuration</summary>
+                  <form id="l2-config-form" method="post" action="{{ url_for('save_l2_config', run_id=run_id) }}" style="display:flex;flex-direction:column;gap:12px">
+                    <div>
+                      <label style="display:block;margin-bottom:6px;font-size:0.9em">Oracle model</label>
+                      <input type="text" name="oracle_model" value="{{ l2_config.get('oracle_model', '') }}" placeholder="e.g. Qwen/Qwen3.5-397B-A17B" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:4px;font-size:0.9em">
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                      <div>
+                        <label style="display:block;margin-bottom:6px;font-size:0.9em">Temperature</label>
+                        <input type="range" name="temperature" min="0" max="1" step="0.05" value="{{ l2_config.get('temperature', 0.7) }}" style="width:100%">
+                        <span class="meta" style="display:block;margin-top:4px">{{ "%.2f"|format(l2_config.get('temperature', 0.7)) }}</span>
+                      </div>
+                      <div>
+                        <label style="display:block;margin-bottom:6px;font-size:0.9em">Parallel workers</label>
+                        <input type="number" name="max_workers" min="1" max="64" value="{{ l2_config.get('max_workers', 8) }}" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:4px">
+                      </div>
+                    </div>
+                    <div>
+                      <label style="display:block;margin-bottom:6px;font-size:0.9em">Domain override (optional)</label>
+                      <input type="text" name="domain_override" placeholder="e.g. clinical stroke registry" value="{{ l2_config.get('domain_override', '') }}" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:4px;font-size:0.9em">
+                    </div>
+                    <div>
+                      <label style="display:block;margin-bottom:6px;font-size:0.9em">Data notes (optional)</label>
+                      <textarea name="data_notes" placeholder="e.g. Rows are de-identified patient admissions; bmi is sometimes imputed" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:4px;font-size:0.9em;min-height:80px;font-family:monospace">{{ l2_config.get('data_notes', '') }}</textarea>
+                    </div>
+                    <details style="margin-top:6px">
+                      <summary style="cursor:pointer;font-weight:500">Advanced settings</summary>
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
+                        <div>
+                          <label style="display:block;margin-bottom:6px;font-size:0.9em">n_self_consistency</label>
+                          <input type="number" name="n_self_consistency" min="1" max="30" value="{{ l2_config.get('n_self_consistency', 15) }}" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:4px">
+                        </div>
+                        <div>
+                          <label style="display:block;margin-bottom:6px;font-size:0.9em">max_signals</label>
+                          <input type="number" name="max_signals" min="1" max="5000" value="{{ l2_config.get('max_signals', 200) }}" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:4px">
+                        </div>
+                        <div>
+                          <label style="display:block;margin-bottom:6px;font-size:0.9em">token_budget_per_bundle</label>
+                          <input type="number" name="token_budget_per_bundle" min="256" max="16384" step="256" value="{{ l2_config.get('token_budget_per_bundle', 2048) }}" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:4px">
+                        </div>
+                        <div>
+                          <label style="display:block;margin-bottom:6px;font-size:0.9em">oracle_max_tokens</label>
+                          <input type="number" name="oracle_max_tokens" min="1024" step="1024" value="{{ l2_config.get('oracle_max_tokens', 16384) }}" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:4px">
+                        </div>
+                        <div>
+                          <label style="display:block;margin-bottom:6px;font-size:0.9em">time_budget_s (0 = no limit)</label>
+                          <input type="number" name="time_budget_s" min="0" max="21600" step="60" value="{{ l2_config.get('time_budget_s', 0) }}" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:4px">
+                        </div>
+                      </div>
+                    </details>
+                    <button type="submit" class="btn btn--primary" style="margin-top:12px">Save configuration</button>
+                  </form>
+                </details>
+              {% endif %}
+            </div>
+            <div class="stage-card__actions">
+              {% set can, why = startable.get(s.stage_id, (false, 'not startable from this interface')) %}
+              {% if s.stage_id == 'stage0' %}
+                <a class="btn" href="{{ url_for('run_list') }}">Upload a table</a>
+              {% elif s.stage_id == 'stage_export' %}
+                {% if sealed %}
+                  <form method="post" action="{{ url_for('export_bundle', run_id=run_id) }}">
+                    <button class="btn {{ 'btn--primary' if s.state != 'sealed' }}" type="submit">
+                      {{ 'Export again' if s.state == 'sealed' else 'Export bundle' }}</button>
+                  </form>
+                  {% if s.state == 'sealed' %}
+                    <a class="btn" href="{{ url_for('export_download', run_id=run_id) }}">Download .zip</a>
+                  {% endif %}
+                  <span class="meta" style="max-width:180px;text-align:right;line-height:1.6">
+                    writes exports/{{ run_id[:8] }}/</span>
+                {% else %}
+                  <span class="btn" aria-disabled="true">Export bundle</span>
+                  <span class="meta" style="max-width:180px;text-align:right;line-height:1.6">
+                    seal the rule pack first</span>
+                {% endif %}
+              {% elif s.stage_id == 'stage_execute' and s.state == 'sealed' and not s.active %}
+                <a class="btn btn--primary" href="{{ url_for('execution_report', run_id=run_id) }}">
+                  View report</a>
+                <form method="post" action="{{ url_for('run_stage', run_id=run_id, stage_id=s.stage_id) }}">
+                  <button class="btn" type="submit">Re-run</button>
+                </form>
+              {% elif s.stage_id == 'stage_human_review' and not s.active and has_candidates %}
+                <a class="btn btn--primary" href="{{ url_for('workspace', run_id=run_id) }}">Open review</a>
+              {% elif s.active %}
+                <span class="btn" aria-disabled="true">Running…</span>
+              {% elif can %}
+                <form method="post" action="{{ url_for('run_stage', run_id=run_id, stage_id=s.stage_id) }}">
+                  <button class="btn {{ 'btn--primary' if s.state != 'sealed' }}" type="submit">
+                    {{ 'Re-run' if s.state == 'sealed' else 'Run' }}</button>
+                </form>
+              {% else %}
+                <span class="btn" aria-disabled="true">Run</span>
+                <span class="meta" style="max-width:180px;text-align:right;line-height:1.6">{{ why }}</span>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+
+      {% if summary.stale %}
+        <div class="caution caution--ruled">This run was built by pipeline {{ summary.pipeline_version }};
+        the current version is {{ pipeline_version }}. Stages built by the older version are marked
+        invalidated and must be re-run before their outputs can be trusted.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

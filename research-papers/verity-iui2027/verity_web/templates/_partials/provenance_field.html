@@ -1,0 +1,82 @@
+{# Concept 1d. A rule is the sum of what supports and opposes it: stance is carried
+   by line style, strength of warrant by thickness. Node labels are absolutely
+   positioned HTML over the SVG, never SVG <text> — interpolation into <text>
+   silently fails to render. #}
+<div style="flex:1;display:flex;min-height:0" id="field-view" data-rule="{{ candidate.rule_id }}">
+  <div class="field-graph">
+    <div class="field-graph__corner">
+      <div class="eyebrow">Candidate {{ candidate.rule_id }}</div>
+      <div style="font-family:var(--serif);font-size:17px;color:var(--ink-3)">
+        {{ candidate.evidence | length }} source{{ '' if candidate.evidence|length == 1 else 's' }}
+        bear on this rule
+      </div>
+    </div>
+
+    <div class="field-graph__legend">
+      <div class="eyebrow">Link</div>
+      <div style="display:flex;flex-direction:column;gap:7px">
+        <div class="legend-row">
+          <span class="legend-sample" style="height:3px;background:var(--exec)"></span>
+          <span>supports · thickness = strength of warrant</span>
+        </div>
+        <div class="legend-row">
+          <span class="legend-sample" style="height:2px;background:repeating-linear-gradient(90deg,var(--judgment) 0 6px,transparent 6px 11px)"></span>
+          <span>objects</span>
+        </div>
+        <div class="legend-row">
+          <span class="legend-sample" style="height:1px;background:repeating-linear-gradient(90deg,#D2CDC3 0 6px,transparent 6px 11px)"></span>
+          <span>stale — no longer bears on the rule</span>
+        </div>
+      </div>
+    </div>
+
+    {# `data-content-w` is the graph plus its HTML labels. The screen scales the
+       whole wrapper by one factor so labels and SVG cannot drift apart. #}
+    <div class="field-graph__svg-wrap" data-content-w="{{ graph.content_w }}"
+         style="width:{{ graph.w }}px;height:{{ graph.h }}px">
+      <svg viewBox="0 0 {{ graph.w }} {{ graph.h }}"
+           style="width:{{ graph.w }}px;height:{{ graph.h }}px;display:block" aria-hidden="true">
+        {% for e in graph.edges %}
+          <line x1="{{ e.x1 }}" y1="{{ e.y1 }}" x2="{{ e.x2 }}" y2="{{ e.y2 }}"
+                stroke="{{ e.stroke }}" stroke-width="{{ e.width * (1.8 if e.kind == node_kind else 1) }}"
+                stroke-dasharray="{{ e.dash }}"
+                opacity="{{ 0.95 if e.kind == node_kind else 0.4 }}"></line>
+        {% endfor %}
+
+        <circle cx="{{ graph.cx }}" cy="{{ graph.cy }}" r="{{ graph.r }}" fill="var(--surface-raised)"
+                stroke="var(--ink)" stroke-width="2"></circle>
+
+        {% for n in graph.nodes %}
+          <circle cx="{{ n.x }}" cy="{{ n.y }}" r="{{ n.r }}" fill="var(--surface-raised)"
+                  stroke="{{ 'var(--ink)' if n.kind == node_kind else n.stroke }}"
+                  stroke-width="{{ 2 if n.kind == node_kind else 1 }}"></circle>
+        {% endfor %}
+      </svg>
+
+      {# Centre text as HTML, for the same reason as the labels. #}
+      <div style="position:absolute;left:{{ graph.cx }}px;top:{{ graph.cy }}px;transform:translate(-50%,-50%);
+                  width:{{ graph.r * 2 - 16 }}px;text-align:center;pointer-events:none">
+        <div class="eyebrow" style="letter-spacing:.14em">Candidate</div>
+        <div style="font-family:var(--serif);font-size:15px;line-height:1.25;color:var(--ink);margin:5px 0;
+                    overflow-wrap:break-word">
+          {{ candidate.form.direction or candidate.columns | join(', ') }}
+        </div>
+        <div class="meta" style="color:var(--judgment)">{{ lane_labels[lane] | lower }}</div>
+      </div>
+
+      {% for n in graph.nodes %}
+        <a class="node-label" data-node="{{ n.kind }}" data-align="{{ n.align }}"
+           style="left:{{ n.label_x }}px;top:{{ n.label_y }}px"
+           aria-current="{{ 'true' if n.kind == node_kind else 'false' }}"
+           href="{{ url_for('inspection', run_id=run_id, rule_id=candidate.rule_id, view='field', node=n.kind) }}">
+          <span class="node-label__t" style="display:block">{{ n.title }}</span>
+          <span class="node-label__s" style="display:block">{{ n.sub }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if node %}
+    {% include '_partials/node_detail.html' %}
+  {% endif %}
+</div>
