@@ -1,0 +1,50 @@
+{% import '_partials/primitives.html' as p %}
+{# The machine's contribution as a critical apparatus rather than a widget stack.
+   aria-live so a selection change is announced. #}
+<aside class="apparatus" id="apparatus" aria-live="polite" aria-label="Apparatus for the selected candidate">
+  {% set c = apparatus.candidate %}
+  {% if not c %}
+    <div class="empty">
+      <div class="empty__copy">No candidates in this lane for the current filters.</div>
+      <a class="btn" href="?">Clear filters</a>
+    </div>
+  {% else %}
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <div class="eyebrow">Apparatus · note {{ apparatus.note_number }}</div>
+      <div class="apparatus__thesis">{{ apparatus.thesis }}</div>
+    </div>
+
+    {% for note in apparatus.notes %}
+      <div class="note v-rise">
+        <div class="note__dot">{{ loop.index }}</div>
+        <div class="note__body">
+          <div class="note__kind">{{ note.kind }}</div>
+          <div class="note__text">{{ note.body }}</div>
+          <div class="note__prov">{{ note.provenance }}</div>
+        </div>
+      </div>
+    {% endfor %}
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn" href="{{ url_for('inspection', run_id=run_id, rule_id=c.rule_id) }}">
+        Inspect evidence
+      </a>
+      <a class="btn" href="{{ url_for('inspection', run_id=run_id, rule_id=c.rule_id, view='field') }}">
+        Provenance field
+      </a>
+      <a class="btn" href="{{ url_for('session', run_id=run_id, rule=c.rule_id) }}">
+        Session
+      </a>
+    </div>
+
+    <div class="apparatus__foot">
+      {{ p.predicate_well(apparatus.draft.predicate if apparatus.draft else c.predicate) }}
+      {% if apparatus.draft %}
+        <div class="caution">Draft in progress — {{ state.rule_state(c.rule_id) }}. Provisional until
+        the reviewer approves its violation preview.</div>
+      {% else %}
+        <div class="caution">Provisional until the reviewer approves its violation preview.</div>
+      {% endif %}
+    </div>
+  {% endif %}
+</aside>

@@ -1,0 +1,50 @@
+{# Shared rendering for an analytics screen: a KPI row, then one block per
+   artefact. A block whose artefact is missing says so instead of drawing an empty
+   chart — a chart of nothing reads as a finding. #}
+
+{% macro tiles(items) %}
+  {% if items %}
+    <div class="tiles">
+      {% for t in items %}
+        <div class="tile">
+          <div class="tile__value {{ 'tile__value--adverse' if t.adverse }}">{{ t.value }}</div>
+          <div class="tile__label">{{ t.label }}</div>
+          {% if t.note %}<div class="tile__note">{{ t.note }}</div>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endmacro %}
+
+{% macro kv(rows) %}
+  {% if rows %}
+    <div class="kv">
+      {% for r in rows %}
+        <div class="kv__row">
+          <span class="kv__k">{{ r.key }}</span>
+          <span class="kv__v {{ 'kv__v--adverse' if r.adverse }}">{{ r.value }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endmacro %}
+
+{% macro section(s) %}
+  <section class="section">
+    <h3 class="section__title">{{ s.title }}</h3>
+    {% if s.missing %}
+      <p class="section__lede">{{ s.missing }}</p>
+    {% else %}
+      {% if s.lede %}<p class="section__lede">{{ s.lede }}</p>{% endif %}
+      {{ tiles(s.tiles) }}
+      <div class="section__body">
+        {% if s.svg %}<div class="section__plot">{{ s.svg | safe }}</div>{% endif %}
+        {% if s.rows %}<div class="section__side">{{ kv(s.rows) }}</div>{% endif %}
+      </div>
+      {% if s.caution %}
+        <div class="caution caution--ruled" style="max-width:660px">{{ s.caution }}</div>
+      {% endif %}
+      {% if s.artefact %}<div class="meta">{{ s.artefact }}</div>{% endif %}
+    {% endif %}
+  </section>
+{% endmacro %}

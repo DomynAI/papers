@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: If you use this code, please cite the paper.
+type: software
+title: "VERITY: Human-VERified Rules for Tabular Data IntegrITY"
+abstract: "A review workspace and pipeline that turn a table into candidate data-quality rules and let a person review, revise and seal them."
+license: Apache-2.0
+authors:
+  - family-names: Saxena
+    given-names: Krati
+  - family-names: Sarmah
+    given-names: Bhaskarjit
+  - family-names: Pasquali
+    given-names: Stefano
+preferred-citation:
+  type: conference-paper
+  title: "VERITY: Human-VERified Rules for Tabular Data IntegrITY"
+  authors:
+    - family-names: Saxena
+      given-names: Krati
+    - family-names: Sarmah
+      given-names: Bhaskarjit
+    - family-names: Pasquali
+      given-names: Stefano
+  collection-title: "Proceedings of the 32nd International Conference on Intelligent User Interfaces (IUI '27)"
+  publisher:
+    name: ACM
+  conference:
+    name: "IUI '27"
+    city: Helsinki
+    country: FI
+  year: 2027

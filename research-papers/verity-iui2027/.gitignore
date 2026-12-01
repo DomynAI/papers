@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Runtime artefacts
+runs/
+uploads/
+exports/
+.exec_tmp/
+*.db
+
+# Local config
+.env
+.DS_Store
+.vscode/
+
+# Log file the Desbordante library writes into the working directory
+myeasylog.log

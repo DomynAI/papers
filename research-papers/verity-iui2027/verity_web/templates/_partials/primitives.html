@@ -1,0 +1,82 @@
+{# Shared primitives. Agreement is a count of drafts, never a percentage. #}
+
+{% macro ticks(stability, size='') %}
+  <span class="ticks {{ size }}" role="img" aria-label="{{ stability.label }}">
+    {% for on in stability.ticks() %}<span class="tick {{ 'tick--on' if on }}"></span>{% endfor %}
+  </span>
+{% endmacro %}
+
+{% macro step_ticks(stability, index, size='ticks--xs') %}
+  <span class="ticks {{ size }}" role="img" aria-label="{{ stability.step_label(index) }}">
+    {% for on in stability.step_ticks(index) %}<span class="tick {{ 'tick--on' if on }}"></span>{% endfor %}
+  </span>
+{% endmacro %}
+
+{% macro agreement(stability, size='') %}
+  {{ ticks(stability, size) }}
+  <span class="ticks-label">{{ stability.label }}</span>
+{% endmacro %}
+
+{% macro predicate_well(text, label='Executable form') %}
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <div class="eyebrow">{{ label }}</div>
+    {% if text %}
+      <div class="predicate">{{ text }}</div>
+    {% else %}
+      <div class="predicate" style="color:var(--stale)">no executable predicate recorded</div>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro fact_table(facts) %}
+  <div class="fact-table">
+    {% for f in facts %}
+      <div class="fact-row">
+        <span class="fact-row__k">{{ f.key }}</span>
+        <span class="fact-row__v {{ 'fact-row__v--adverse' if f.adverse }}">{{ f.value }}</span>
+      </div>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{% macro sparkline(buckets) %}
+  {% set peak = buckets | max if buckets else 0 %}
+  <div class="spark" role="img" aria-label="flagged rows distributed over row order">
+    {% for b in buckets %}
+      <span class="spark-bar {{ 'spark-bar--hit' if b }}"
+            style="height:{{ (4 + (b / peak * 22)) | round(1) if peak else 1 }}px"></span>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{# Where a candidate stands with the reviewer. Accepted is the only colour that
+   carries approval; rejected is deliberately quiet, since it is on its way out
+   of the reviewer's attention rather than into it. #}
+{% macro status_tag(state, rule_id, size='') %}
+  <span class="tag tag--{{ state.status_of(rule_id) }} {{ size }}"
+        data-status-tag>{{ state.status_label(rule_id) }}</span>
+{% endmacro %}
+
+{% macro state_badge(rule_state) %}
+  <span class="state-badge">{{ rule_state }}</span>
+{% endmacro %}
+
+{% macro caution(text, ruled=true) %}
+  <div class="caution {{ 'caution--ruled' if ruled }}">{{ text }}</div>
+{% endmacro %}
+
+{% macro field_chip(key, value, contested=false) %}
+  <div class="field">
+    <span class="field-key">{{ key }}</span>
+    {% if value %}
+      <span class="field__v {{ 'field__v--contested' if contested }}">{{ value }}</span>
+    {% else %}
+      <span class="field__v field__v--absent" title="not recorded in the predicate">—</span>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro seal_caveat() %}
+  <div class="caution" style="max-width:420px">Sealed by the reviewer of record; the seal records a
+  decision made with these tools, not a proof of correctness.</div>
+{% endmacro %}

@@ -1,0 +1,30 @@
+{# Identity on the left, seal state and navigation on the right. The autosave note
+   is literal: every action is already appended to review_log.jsonl. #}
+<div class="frame__header">
+  <div style="display:flex;align-items:baseline;gap:14px;min-width:0;flex-wrap:wrap">
+    <a class="wordmark" href="{{ url_for('run_list') }}" style="border:0;color:var(--ink);flex:none">VERITY</a>
+    <span class="meta">{{ ws.table_name }} · {{ '{:,}'.format(ws.rows) }} rows · run {{ run_id[:8] }}</span>
+    <span class="rule-v"></span>
+    <span class="meta">
+      {%- if state.sealed %}sealed · version {{ state.seal_version }}
+      {%- else %}review open · {{ n_events }} logged{% endif %}
+    </span>
+  </div>
+
+  {# Every screen reachable from every screen. #}
+  <nav class="frame__nav" aria-label="Screens">
+    <a class="btn btn--tight" href="{{ url_for('workspace', run_id=run_id) }}">Ledger</a>
+    <a class="btn btn--tight" href="{{ url_for('bench', run_id=run_id) }}">Bench</a>
+    {# Authoring a rule the miner missed is a reviewer action like any other, so it
+       belongs next to the screens rather than only inside the session composer. #}
+    {% if not state.sealed %}
+      <a class="btn btn--tight" href="{{ url_for('author', run_id=run_id, rule_id='new') }}">Add a rule</a>
+    {% endif %}
+    <a class="btn btn--tight" href="{{ url_for('session', run_id=run_id) }}">Session</a>
+    <a class="btn btn--tight" href="{{ url_for('pipeline_screen', run_id=run_id) }}">Pipeline</a>
+    <a class="btn btn--tight" href="{{ url_for('seal_screen', run_id=run_id) }}">Seal pack</a>
+    {% if has_report %}
+      <a class="btn btn--tight" href="{{ url_for('execution_report', run_id=run_id) }}">Report</a>
+    {% endif %}
+  </nav>
+</div>

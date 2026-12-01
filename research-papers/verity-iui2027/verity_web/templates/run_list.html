@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block title %}VERITY — workspaces{% endblock %}
+
+{% block body %}
+<div class="masthead">
+  <div class="eyebrow">VERITY · review workspace</div>
+  <h1>Curate, verify, and seal executable data-quality rules</h1>
+  <p>A staged neuro-symbolic pipeline proposes candidate rules. You triage them across three
+  lanes, read the evidence and the assistant's reasoning, edit what is wrong, preview what each
+  predicate actually flags, and seal a pack you would be willing to enforce.</p>
+</div>
+
+<div class="frame" style="height:auto;min-height:520px">
+  <div class="frame__header">
+    <div style="display:flex;align-items:baseline;gap:14px">
+      <span class="wordmark">VERITY</span>
+      <span class="meta">{{ runs|length }} workspace run{{ '' if runs|length == 1 else 's' }} · pipeline {{ pipeline_version }}</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:20px">
+      <span class="meta">seed {{ seed }}</span>
+    </div>
+  </div>
+
+  <div style="flex:1;padding:30px 40px;display:flex;flex-direction:column;gap:30px;overflow-y:auto">
+
+    <section style="display:flex;flex-direction:column;gap:11px">
+      <div class="eyebrow">Open a run</div>
+      {% if runs %}
+        {% for r in runs %}
+          <div class="run-row">
+            <div class="run-row__name">
+              <div style="font-family:var(--serif);font-size:19px;line-height:1.4">{{ r.table_name }}</div>
+              <div class="meta" style="margin-top:6px;line-height:1.6">
+                run {{ r.short }} · {{ '{:,}'.format(r.rows) }} rows · {{ r.cols }} cols
+                {%- if r.n_candidates %} · {{ r.n_candidates }} candidates{% endif %}
+                {%- if r.sealed %} · sealed{% endif %}
+                {%- if r.stale %} · built by pipeline {{ r.pipeline_version }}{% endif %}
+              </div>
+            </div>
+            <a class="btn" href="{{ url_for('pipeline_screen', run_id=r.run_id) }}">Pipeline</a>
+            {% if r.n_candidates %}
+              <a class="btn btn--primary" href="{{ url_for('workspace', run_id=r.run_id) }}">Review</a>
+            {% else %}
+              <span class="btn" aria-disabled="true" title="No candidates generated yet">Review</span>
+            {% endif %}
+            <form method="post" action="{{ url_for('delete_run', run_id=r.run_id) }}" style="margin:0"
+                  onsubmit="return confirm('Delete run {{ r.short }} and its artefacts?');">
+              <button class="btn" type="submit" style="color:var(--judgment);border-color:var(--judgment)">Delete</button>
+            </form>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty">
+          <div class="empty__copy">No workspace runs on disk yet. Upload a table to begin.</div>
+        </div>
+      {% endif %}
+    </section>
+
+    <section style="display:flex;flex-direction:column;gap:11px;border-top:1px solid var(--line);padding-top:26px">
+      <div class="eyebrow">New run</div>
+      <form method="post" action="{{ url_for('ingest_route') }}" enctype="multipart/form-data"
+            style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap">
+        <label style="display:flex;flex-direction:column;gap:7px">
+          <span class="field-key">Table file</span>
+          <input class="input" type="file" name="file" required
+                 accept=".csv,.parquet,.ndjson,.jsonl,.xlsx,.zip" style="width:360px">
+        </label>
+        <label style="display:flex;flex-direction:column;gap:7px">
+          <span class="field-key">Seed</span>
+          <input class="input input--mono" type="number" name="seed" value="{{ seed }}" min="0" style="width:110px">
+        </label>
+        <button class="btn btn--primary" type="submit">Ingest</button>
+      </form>
+      <div class="caution">The run identity is a hash of the file, the seed, and the pipeline
+      version — re-ingesting the same file at the same seed reopens the same workspace rather than
+      duplicating its artefacts.</div>
+    </section>
+
+  </div>
+</div>
+{% endblock %}

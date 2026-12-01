@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+{% import '_partials/primitives.html' as p %}
+{% block title %}VERITY — triage bench{% endblock %}
+
+{# Concept 1c, the Layer C study instrument. The list is deliberately withheld:
+   exactly one candidate is on screen, so every participant meets a planted decoy
+   under identical conditions. #}
+{% block body %}
+<div class="frame" style="background:#F1EFE9" data-run="{{ run_id }}" data-bench="1"
+     data-rule="{{ candidate.rule_id }}" data-lane="{{ lane }}">
+  <div class="bench__head">
+    <div style="display:flex;align-items:center;gap:16px">
+      <span style="font-family:var(--serif);font-size:18px">{{ lane_labels[lane] }}</span>
+      <div class="pips" role="img" aria-label="{{ index + 1 }} of {{ members | length }}">
+        {% for c in members[:12] %}
+          <span class="pip pip--{{ state.status_of(c.rule_id) }} {{ 'pip--current' if loop.index0 == index }}"></span>
+        {% endfor %}
+      </div>
+      <span class="meta">{{ index + 1 }} of {{ members | length }}</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:18px">
+      <span class="meta">{{ resolved }} resolved · {{ blocking | length }} unresolved</span>
+      <span class="rule-v"></span>
+      {# Spelled out: the shift and return glyphs are outside the self-hosted
+         font subset, and a fallback glyph reads as a rendering fault. #}
+      <span class="meta">shift + enter opens evidence</span>
+      <a class="btn btn--tight" href="{{ url_for('workspace', run_id=run_id, lane=lane, rule=candidate.rule_id) }}">Ledger</a>
+      {% if not state.sealed %}
+        <a class="btn btn--tight" href="{{ url_for('author', run_id=run_id, rule_id='new') }}">Add a rule</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="bench__stage">
+    <div class="focus-card v-rise">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:30px">
+        <div style="display:flex;flex-direction:column;gap:14px;flex:1;min-width:0">
+          <div class="detail__idline">
+            {{ p.status_tag(state, candidate.rule_id) }}
+            <span>{{ candidate.rule_id }}</span><span>·</span><span>{{ candidate.display_family }}</span>
+          </div>
+          <div class="focus-card__nl">{{ candidate.natural_language }}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none">
+          {{ p.ticks(candidate.stability, 'ticks--lg') }}
+          <div class="meta" style="color:var(--muted)">{{ candidate.stability.label }}</div>
+          <div class="caution" style="max-width:190px;text-align:right;font-size:13px">
+            Agreement across repeated drafts. Not a probability.</div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="eyebrow">Why this candidate is here</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          {% for reason in candidate.lane_reasons %}<span class="chip">{{ reason }}</span>{% endfor %}
+        </div>
+      </div>
+
+      <div style="display:flex;gap:26px">
+        <div style="flex:1.3;min-width:0">
+          {{ p.predicate_well(candidate.predicate) }}
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:9px">
+          <div class="eyebrow">Violation preview</div>
+          {% if preview and not preview.failed %}
+            <div class="preview-well">
+              <div style="display:flex;align-items:baseline;gap:9px">
+                <span class="preview-well__count">{{ '{:,}'.format(preview.n_flagged) }}</span>
+                <span class="meta">rows flagged · {{ '%.2f' % preview.pct }}%</span>
+              </div>
+              {{ p.sparkline(preview.buckets) }}
+            </div>
+          {% else %}
+            <div class="preview-well">
+              <div class="empty__copy" style="font-size:15px">No result for the current predicate version.</div>
+              <form method="post" action="{{ url_for('author_preview', run_id=run_id, rule_id=candidate.rule_id) }}">
+                <button class="btn" type="submit">Preview</button>
+              </form>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-top:22px;border-top:1px solid var(--line-2);gap:20px">
+        <div style="display:flex;gap:9px;flex-wrap:wrap">
+          <form method="post" action="{{ url_for('verdict', run_id=run_id) }}" style="display:flex;gap:9px">
+            <input type="hidden" name="rule_id" value="{{ candidate.rule_id }}">
+            <input type="hidden" name="lane" value="{{ lane }}">
+            <button class="btn btn--primary" name="action" value="keep" data-key="k">
+              <span class="btn-key">K</span><span class="btn-label">Keep</span></button>
+            <button class="btn" name="action" value="reject" data-key="r">
+              <span class="btn-key">R</span><span class="btn-label">Reject</span></button>
+          </form>
+          <a class="btn" data-key="m" href="{{ url_for('author', run_id=run_id, rule_id=candidate.rule_id) }}">
+            <span class="btn-key">M</span><span class="btn-label">Modify…</span></a>
+          {% if lane != 'NEEDS_JUDGMENT' %}
+            <form method="post" action="{{ url_for('verdict', run_id=run_id) }}">
+              <input type="hidden" name="rule_id" value="{{ candidate.rule_id }}">
+              <input type="hidden" name="lane" value="{{ lane }}">
+              <input type="hidden" name="to" value="NEEDS_JUDGMENT">
+              <button class="btn" name="action" value="lane_move" data-key="j">
+                <span class="btn-key">J</span><span class="btn-label">Needs judgment</span></button>
+            </form>
+          {% endif %}
+          <a class="btn" data-evidence
+             href="{{ url_for('inspection', run_id=run_id, rule_id=candidate.rule_id) }}">Open evidence</a>
+        </div>
+        <div style="font-size:13px;color:var(--soft);max-width:280px">Open evidence before deciding
+        — the choice is recorded either way.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bench__next">
+    <div class="eyebrow">Next in queue</div>
+    <div style="display:flex;gap:14px">
+      {% for c in peek %}
+        <a class="peek" data-status="{{ state.status_of(c.rule_id) }}"
+           href="{{ url_for('bench', run_id=run_id, lane=lane, rule=c.rule_id) }}"
+           style="border:1px solid var(--line);text-decoration:none">
+          <span style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <span class="meta" style="color:var(--faint)">{{ c.rule_id }}</span>
+            {{ p.ticks(c.stability, 'ticks--sm') }}
+          </span>
+          <span style="font-size:13px;color:var(--muted)">{{ c.short_nl }}</span>
+          {{ p.status_tag(state, c.rule_id, 'tag--sm') }}
+        </a>
+      {% endfor %}
+      {% if not peek %}
+        <span class="meta">nothing further in this lane</span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

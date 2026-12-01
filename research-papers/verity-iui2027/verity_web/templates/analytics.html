@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% import '_partials/sections.html' as blocks %}
+{% import '_partials/snapshot.html' as snapshot_macro %}
+{% block title %}VERITY — {{ heading }}{% endblock %}
+
+{% block body %}
+<div class="frame" style="height:auto;min-height:900px">
+  {% include '_partials/frame_header.html' %}
+
+  <div class="frame__body">
+    <div class="analytics">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:26px;flex-wrap:wrap">
+        <div style="display:flex;flex-direction:column;gap:7px;max-width:700px">
+          <div class="eyebrow">{{ eyebrow }}</div>
+          <h2 class="lane-heading">{{ heading }}</h2>
+          <p class="lane-policy" style="max-width:700px">{{ lede }}</p>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Analytics">
+          <a class="tab" role="tab" aria-selected="{{ 'true' if which == 'symbolic' else 'false' }}"
+             href="{{ url_for('symbolic_screen', run_id=run_id) }}">Symbolic · stages 1–4</a>
+          <a class="tab" role="tab" aria-selected="{{ 'true' if which == 'neuro' else 'false' }}"
+             href="{{ url_for('neuro_screen', run_id=run_id) }}">Neuro · stage 5</a>
+        </div>
+      </div>
+
+      {{ blocks.tiles(data.tiles) }}
+
+      {# The data before the measurements taken from it: everything below this is
+         derived, and a reader who has not seen the table cannot judge any of it. #}
+      {% if snap %}
+        <section class="section">
+          <h3 class="section__title">The table as uploaded</h3>
+          <p class="section__lede">The first rows of {{ ws.table_name }}, exactly as stage 0 read
+          them. Every figure on this page is measured from this table.</p>
+          {{ snapshot_macro.snapshot_table(snap) }}
+        </section>
+      {% endif %}
+
+      {% for s in data.sections %}
+        {{ blocks.section(s) }}
+      {% endfor %}
+
+      {# Mined dependencies read better as a table than as more bars: the reader
+         needs the statement, its support, and what contradicts it, together. #}
+      {% if data.dependency_detail %}
+        <section class="section">
+          <h3 class="section__title">Strongest mined dependencies</h3>
+          <p class="section__lede">The highest-support dependency in each family, with the number of
+          groups that contradict it. A perfect support rate with contradicting groups is the shape
+          the reviewer has to judge.</p>
+          <div style="overflow-x:auto">
+            <table class="dep-table">
+              <thead>
+                <tr><th>Family</th><th>Dependency</th><th>Support</th><th>Groups</th>
+                    <th>Conflicting</th><th>Algorithm</th></tr>
+              </thead>
+              <tbody>
+                {% for d in data.dependency_detail %}
+                  <tr>
+                    <td>{{ d.family }}</td>
+                    <td style="font-family:var(--sans);font-size:13px">{{ d.statement }}
+                      {%- if d.tag %} <span class="meta">· {{ d.tag }}</span>{% endif %}</td>
+                    <td>{{ d.support_text }}</td>
+                    <td>{{ d.groups }}</td>
+                    <td class="{{ 'adverse' if d.conflicting }}">{{ d.conflicting_text }}</td>
+                    <td>{{ d.algorithm }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="meta">01_profiling_pack.json · relationships</div>
+        </section>
+      {% endif %}
+
+      {% if data.columns %}
+        <section class="section">
+          <h3 class="section__title">Per-column dossiers</h3>
+          <p class="section__lede">Everything the pipeline recorded about one column, in one place —
+          the same view that opens beside a rule when you inspect it.</p>
+          <div class="dossier__cols">
+            {% for c in data.columns %}
+              <a class="btn" href="{{ url_for('columns_screen', run_id=run_id, column=c) }}">{{ c }}</a>
+            {% endfor %}
+          </div>
+        </section>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

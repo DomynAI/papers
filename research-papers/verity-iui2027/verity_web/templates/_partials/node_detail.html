@@ -1,0 +1,36 @@
+{% import '_partials/primitives.html' as p %}
+<div class="node-detail" id="node-detail">
+  <div style="display:flex;flex-direction:column;gap:9px" class="v-fade">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <div class="eyebrow">{{ node.kind | replace('_', ' ') }}</div>
+      <div class="stance stance--{{ node.stance }}">{{ node.stance_text }}</div>
+    </div>
+    <div class="node-detail__title">{{ node.title }}</div>
+    <div class="node-detail__body">{{ node.body }}</div>
+  </div>
+
+  {% if node.facts %}
+    <div style="display:flex;flex-direction:column;gap:9px">
+      <div class="eyebrow">What it records</div>
+      {{ p.fact_table(node.facts) }}
+    </div>
+  {% endif %}
+
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <div class="eyebrow">Artefact</div>
+    <div class="meta" style="line-height:1.7;word-break:break-word">{{ node.artefact or '—' }}</div>
+  </div>
+
+  <div style="margin-top:auto;display:flex;flex-direction:column;gap:14px">
+    {{ p.caution(node.caution) }}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn" href="{{ url_for('inspection', run_id=run_id, rule_id=candidate.rule_id, view='field', node=node.kind) }}">Refresh evidence</a>
+      <form method="post" action="{{ url_for('verdict', run_id=run_id) }}">
+        <input type="hidden" name="rule_id" value="{{ candidate.rule_id }}">
+        <input type="hidden" name="lane" value="{{ candidate.lane }}">
+        <button class="btn" name="action" value="reject">Reject</button>
+      </form>
+      <a class="btn btn--primary" href="{{ url_for('author', run_id=run_id, rule_id=candidate.rule_id) }}">Modify…</a>
+    </div>
+  </div>
+</div>

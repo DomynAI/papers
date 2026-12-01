@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+{% import '_partials/primitives.html' as p %}
+{% block title %}VERITY — execution report{% endblock %}
+
+{# What the sealed pack did against the snapshot. A report of behaviour, not of
+   correctness: a rule that flags nothing is a rule this snapshot did not
+   contradict, which is not the same as a rule that is right. #}
+{% block body %}
+<div class="frame" style="height:auto;min-height:900px">
+  {% include '_partials/frame_header.html' %}
+
+  <div class="frame__body">
+    <div class="analytics">
+
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:26px;flex-wrap:wrap">
+        <div style="display:flex;flex-direction:column;gap:7px">
+          <div class="eyebrow">Rule execution</div>
+          <h2 class="lane-heading">Execution report</h2>
+          <p class="lane-policy">Every rule in the sealed pack, run against this snapshot by the
+          same engine the violation preview uses. Flagged rows are what the predicate matched —
+          not a count of errors, and not a judgement that the rule is right.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start">
+          <a class="btn" href="{{ url_for('seal_screen', run_id=run_id) }}">Seal pack</a>
+          <a class="btn" href="{{ url_for('pipeline_screen', run_id=run_id) }}">Pipeline</a>
+        </div>
+      </div>
+
+      {# ── Headline counts ──────────────────────────────────────────────── #}
+      <div class="report-kpis">
+        <div class="report-kpi">
+          <span class="report-kpi__n">{{ '{:,}'.format(report.n_rules or 0) }}</span>
+          <span class="report-kpi__k">rules executed</span>
+        </div>
+        <div class="report-kpi">
+          <span class="report-kpi__n">{{ '{:,}'.format(report.total_violations or 0) }}</span>
+          <span class="report-kpi__k">rows flagged, all rules</span>
+        </div>
+        <div class="report-kpi">
+          <span class="report-kpi__n">{{ '{:,}'.format(verdicts[0].n_rows_checked if verdicts else 0) }}</span>
+          <span class="report-kpi__k">rows in the snapshot</span>
+        </div>
+        <div class="report-kpi">
+          <span class="report-kpi__n">{{ report.seed }}</span>
+          <span class="report-kpi__k">seed · pipeline {{ report.pipeline_version }}</span>
+        </div>
+      </div>
+
+      {# ── Status and executor breakdown ────────────────────────────────── #}
+      <div style="display:flex;gap:36px;flex-wrap:wrap">
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <div class="eyebrow">Outcome</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            {% for s in status_order %}
+              <span class="tag tag--{{ status_tag.get(s, 'unvisited') }}">
+                {{ s | lower | replace('_', ' ') }} · {{ report.counts_by_status[s] }}</span>
+            {% endfor %}
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <div class="eyebrow">Executor</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            {% for k, n in (report.counts_by_executor or {}).items() %}
+              <span class="chip--meta">{{ k | replace('_', ' ') }} · {{ n }}</span>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      {% if report.counts_by_status.get('NOT_EXECUTABLE') or report.counts_by_status.get('ERROR') %}
+        {{ p.caution('A rule the engine could not run is unverified against this snapshot, not
+        wrong. Its predicate is still in the pack; nothing was checked for it.') }}
+      {% endif %}
+
+      {# ── Per-rule table ───────────────────────────────────────────────── #}
+      <div style="display:flex;flex-direction:column;gap:11px">
+        <div class="eyebrow">Rules · {{ verdicts | length }}</div>
+        <table class="stance-table report-table">
+          <thead>
+            <tr>
+              <th style="width:150px">Rule</th>
+              <th>Statement</th>
+              <th style="width:118px">Outcome</th>
+              <th style="width:112px;text-align:right">Flagged</th>
+              <th style="width:78px;text-align:right">Rate</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for v in verdicts %}
+              <tr>
+                <td>
+                  <div class="meta">{{ v.rule_id }}</div>
+                  {% if v.rule_id in unverified %}
+                    <div class="meta" style="color:var(--judgment);margin-top:4px">sealed unverified</div>
+                  {% endif %}
+                </td>
+                <td>
+                  <div style="color:var(--ink-2)">{{ v.natural_language or '(no statement recorded)' }}</div>
+                  <details class="report-more">
+                    <summary class="meta">predicate{{ ', samples' if v.sample_violations }}, sql</summary>
+                    <div class="report-more__body">
+                      {{ p.predicate_well(v.formal_predicate) }}
+                      {% if v.message %}
+                        <div class="meta" style="color:var(--judgment);line-height:1.7">{{ v.message }}</div>
+                      {% endif %}
+                      {% if v.sample_violations %}
+                        <div style="display:flex;flex-direction:column;gap:8px">
+                          <div class="eyebrow">Flagged rows · showing
+                            {{ v.sample_violations | length }} of
+                            {{ '{:,}'.format(v.n_violations) }}</div>
+                          <div class="preview-well__rows">{% for row in v.sample_violations %}{{ row }}
+{% endfor %}</div>
+                        </div>
+                      {% endif %}
+                      {% if v.rendered_sql %}
+                        {{ p.predicate_well(v.rendered_sql, 'Query the engine ran') }}
+                      {% endif %}
+                    </div>
+                  </details>
+                </td>
+                <td>
+                  <span class="tag tag--{{ status_tag.get(v.status, 'unvisited') }}">
+                    {{ v.status | lower | replace('_', ' ') }}</span>
+                </td>
+                <td style="text-align:right;font-family:var(--mono)">
+                  {{ '{:,}'.format(v.n_violations or 0) }}
+                  <div class="meta">of {{ '{:,}'.format(v.n_rows_checked or 0) }}</div>
+                </td>
+                <td style="text-align:right;font-family:var(--mono)">
+                  {{ '%.2f' % ((v.violation_rate or 0) * 100) }}%
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="reading__footer" style="border-top:1px solid var(--line);padding-top:18px">
+        {{ p.seal_caveat() }}
+        <span class="meta">run {{ report.run_id[:8] }} · schema {{ report.schema_version }}</span>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endblock %}

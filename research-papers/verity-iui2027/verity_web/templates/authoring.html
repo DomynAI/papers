@@ -1,0 +1,222 @@
+{% extends 'base.html' %}
+{% import '_partials/primitives.html' as p %}
+{% block title %}VERITY — {{ 'add a rule' if new else rule_id }}{% endblock %}
+
+{% block body %}
+<div class="frame">
+  {% include '_partials/frame_header.html' %}
+
+  <div class="frame__body">
+    {# ── Left: the rule as it stands ───────────────────────────────────── #}
+    <section class="reading">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <h2 class="lane-heading">{{ 'Add a rule' if new else 'Modify a rule' }}</h2>
+        <p class="lane-policy">
+          {% if new %}
+            Describe a rule the miner missed. The assistant drafts an executable form; you edit it,
+            preview what it flags, and approve the form before it can enter the pack.
+          {% else %}
+            The assistant's executable form is provisional. Say what you intend, check the diff in
+            both prose and structured fields, and approve only after a preview of this version.
+          {% endif %}
+        </p>
+      </div>
+
+      {% if candidate %}
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="detail__idline">
+            <span>{{ candidate.rule_id }}</span><span>·</span>
+            <span>{{ candidate.display_family }}</span><span>·</span>
+            <span style="color:var(--judgment)">{{ lane_labels[candidate.lane] | lower }}</span>
+          </div>
+          <div class="candidate__nl" style="font-size:25px;max-width:660px">{{ candidate.natural_language }}</div>
+          {{ p.predicate_well(candidate.predicate, 'Executable form as mined') }}
+          <div style="display:flex;align-items:center;gap:12px">
+            {{ p.agreement(candidate.stability) }}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:9px">
+            <div class="eyebrow">Why this candidate is here</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              {% for reason in candidate.lane_reasons %}<span class="chip">{{ reason }}</span>{% endfor %}
+            </div>
+          </div>
+        </div>
+      {% endif %}
+
+      <div class="reading__footer">
+        {{ p.seal_caveat() }}
+        <a class="btn" href="{{ url_for('workspace', run_id=run_id, rule=candidate.rule_id if candidate else None) }}">
+          Back to workspace</a>
+      </div>
+    </section>
+
+    {# ── Right: the authoring pane ─────────────────────────────────────── #}
+    <section class="authoring" aria-label="Authoring">
+      <div class="authoring__head">
+        <div class="eyebrow">Authoring</div>
+        {{ p.state_badge(rule_state) }}
+      </div>
+
+      {# 1. Request #}
+      <form method="post" action="{{ url_for('author_draft', run_id=run_id, rule_id=rule_id) }}"
+            style="display:flex;flex-direction:column;gap:9px">
+        <label class="field-key" for="request">Request</label>
+        <textarea class="input" id="request" name="request" rows="3"
+                  placeholder="Describe the rule you intend to enforce…">{{ draft.request if draft else '' }}</textarea>
+        {% if new %}
+          <label class="field-key" for="table">Table</label>
+          <input class="input input--mono" id="table" name="table" value="{{ ws.table_id }}">
+          <details>
+            <summary class="meta" style="cursor:pointer">Relevant columns (optional hint)</summary>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:9px">
+              {% for col in table_columns %}
+                <label class="meta" style="display:flex;gap:5px;align-items:center">
+                  <input type="checkbox" name="columns" value="{{ col }}">{{ col }}
+                </label>
+              {% endfor %}
+            </div>
+          </details>
+        {% endif %}
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn btn--primary" type="submit" data-oracle="Drafting…">
+            Draft executable form</button>
+          <span class="meta" data-oracle-note>one oracle call</span>
+        </div>
+      </form>
+
+      {% if draft %}
+        {# 2. NL diff #}
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <div class="eyebrow">Statement</div>
+          <div class="nl-diff">
+            {% if diff.old_html %}
+              <div class="nl-diff__side nl-diff__side--old">{{ diff.old_html | safe }}</div>
+            {% endif %}
+            <div class="nl-diff__side nl-diff__side--new">{{ diff.new_html | safe }}</div>
+          </div>
+          {% if draft.rationale %}
+            <div class="meta" style="line-height:1.7">{{ draft.rationale }}</div>
+          {% endif %}
+        </div>
+
+        {# 3. Structured diff — every field directly editable. #}
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <div class="eyebrow">Structured form · predicate revision {{ draft.version }}</div>
+          <div class="sdiff">
+            {% for row in diff.rows %}
+              {% if row.settable %}
+                <form method="post" class="sdiff__row {{ 'sdiff__row--changed' if row.changed }}"
+                      action="{{ url_for('author_edit', run_id=run_id, rule_id=rule_id) }}">
+                  <span class="sdiff__key field-key">{{ row.key }}</span>
+                  {% if row.old %}<span class="sdiff__old">{{ row.old }}</span>{% endif %}
+                  <span class="sdiff__new">
+                    <input type="hidden" name="field" value="{{ row.key }}">
+                    <input class="input input--mono" name="value" value="{{ row.new or '' }}"
+                           placeholder="—" aria-label="{{ row.key }}">
+                  </span>
+                  <button class="btn" type="submit" title="A direct edit invalidates the preview">Set</button>
+                </form>
+              {% else %}
+                {# Read from the predicate, so it can only be changed there. #}
+                <div class="sdiff__row sdiff__row--derived {{ 'sdiff__row--changed' if row.changed }}">
+                  <span class="sdiff__key field-key">{{ row.key }}</span>
+                  {% if row.old %}<span class="sdiff__old">{{ row.old }}</span>{% endif %}
+                  <span class="sdiff__new sdiff__derived">{{ row.new or '—' }}</span>
+                  <span class="meta" title="Follows the predicate and the assistant's draft — not set here">derived</span>
+                </div>
+              {% endif %}
+            {% endfor %}
+          </div>
+          <form method="post" action="{{ url_for('author_edit', run_id=run_id, rule_id=rule_id) }}"
+                style="display:flex;flex-direction:column;gap:8px">
+            <label class="field-key" for="predicate">Predicate</label>
+            <input type="hidden" name="field" value="predicate">
+            <textarea class="input" id="predicate" name="value" rows="3"
+                      style="font-family:var(--mono);font-size:12px">{{ draft.predicate }}</textarea>
+            <button class="btn" type="submit">Revise predicate</button>
+          </form>
+          <div class="caution">Editing a field rewrites the predicate, so what you see and what the
+          engine runs cannot diverge. Structural changes — columns, scope, negation — have to be made
+          in the predicate itself. Any edit invalidates the preview and returns this rule to
+          formalization pending.</div>
+        </div>
+
+        {# 4. Preview #}
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <div class="eyebrow">Violation preview</div>
+          {% if preview and preview.version == draft.version %}
+            <div class="preview-well v-rise">
+              {% if preview.failed %}
+                <div class="meta" style="color:var(--judgment)">{{ preview.status }}</div>
+                <div class="preview-well__rows">{{ preview.message }}</div>
+              {% else %}
+                <div style="display:flex;align-items:baseline;gap:9px">
+                  <span class="preview-well__count">{{ '{:,}'.format(preview.n_flagged) }}</span>
+                  <span class="meta">rows flagged · {{ '%.2f' % preview.pct }}% of
+                    {{ '{:,}'.format(preview.n_rows) }}</span>
+                </div>
+                {{ p.sparkline(preview.buckets) }}
+                {% if preview.rows %}
+                  <div class="preview-well__rows">{% for row in preview.rows %}{{ row }}
+{% endfor %}</div>
+                  {% if preview.n_flagged > preview.rows | length %}
+                    <div class="meta">showing {{ preview.rows | length }} of
+                      {{ '{:,}'.format(preview.n_flagged) }}</div>
+                  {% endif %}
+                {% endif %}
+              {% endif %}
+              <div class="preview-well__prov">executed · snapshot {{ preview.snapshot }} ·
+                predicate rev {{ preview.version }} · {{ preview.executed_at }}</div>
+            </div>
+          {% else %}
+            <div class="preview-well">
+              <div class="empty__copy">No result for the current predicate version.</div>
+            </div>
+          {% endif %}
+
+          <form method="post" action="{{ url_for('author_preview', run_id=run_id, rule_id=rule_id) }}">
+            <button class="btn" type="submit" data-preview>Preview</button>
+          </form>
+
+          {% for text in cautions %}{{ p.caution(text) }}{% endfor %}
+        </div>
+
+        {# 5. Gate. Disabled controls state their reason in adjacent text. #}
+        <div class="gate">
+          {% if approved %}
+            <span class="state-badge">reviewer approved{{ ' · unverified' if approved_unverified }}</span>
+            <div class="gate__reason">
+              This executable form is approved for the pack at revision {{ draft.version }}.
+              {%- if approved_unverified %} No preview stands behind it: the seal will record it as
+              approved on judgment alone.{% endif %} Editing any field withdraws the approval.
+            </div>
+          {% elif preview_current %}
+            <form method="post" action="{{ url_for('author_approve', run_id=run_id, rule_id=rule_id) }}">
+              <button class="btn btn--primary" type="submit">Approve executable form</button>
+            </form>
+          {% elif preview_unexecutable %}
+            {# Not every true rule is checkable against one snapshot. A predicate the
+               engine cannot run is unverified, not wrong, so the reviewer decides —
+               the log records that the decision had no preview behind it. #}
+            <form method="post" action="{{ url_for('author_approve', run_id=run_id, rule_id=rule_id) }}">
+              <button class="btn" type="submit" aria-describedby="gate-reason">
+                Approve without a preview</button>
+            </form>
+            <div class="gate__reason" id="gate-reason">The engine could not run this predicate against
+            this snapshot: {{ preview.message or preview.status }} Revise it above and preview again,
+            or approve it on your own judgment — the seal will mark it unverified.</div>
+          {% else %}
+            <button class="btn" aria-disabled="true" disabled
+                    aria-describedby="gate-reason">Approve executable form (blocked)</button>
+            <div class="gate__reason" id="gate-reason">Approval is unavailable until a preview has
+            been executed on this predicate version.</div>
+          {% endif %}
+          <form method="post" action="{{ url_for('author_discard', run_id=run_id, rule_id=rule_id) }}">
+            <button class="btn" type="submit">Discard draft</button>
+          </form>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

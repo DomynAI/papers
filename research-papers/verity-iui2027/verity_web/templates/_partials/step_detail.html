@@ -1,0 +1,35 @@
+{% import '_partials/primitives.html' as p %}
+{# Left: the claim and the evidence that step consulted. Right: where the drafts split. #}
+<div class="step" id="step-detail">
+  <div class="step__main v-rise">
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div class="eyebrow">Step {{ step.index }} — sub-question</div>
+      <div class="step__q">{{ step.sub_question }}</div>
+    </div>
+    {% if step.process %}
+      <div class="step__process">{{ step.process }}</div>
+    {% endif %}
+    <div class="evidence-well">
+      <div class="evidence-well__label">Symbolic evidence consulted at this step</div>
+      <div class="evidence-well__facts">{{ step.evidence_summary }}</div>
+    </div>
+  </div>
+
+  <div class="drafts">
+    <div class="eyebrow">Draft disagreement at this step</div>
+    {% for d in step.drafts %}
+      <div class="draft-card {{ 'draft-card--dissent' if d.dissented }}">
+        <div class="draft-card__top">
+          <span class="meta">draft {{ d.n }}</span>
+          <span class="draft-card__tag">{{ 'dissented' if d.dissented else 'agreed' }}</span>
+        </div>
+        <div class="draft-card__text">{{ d.position }}</div>
+      </div>
+    {% endfor %}
+    {% if not step.drafts %}
+      <div class="empty__copy" style="font-size:15px">No draft recorded a position at this step.</div>
+    {% endif %}
+    <div class="caution" style="margin-top:auto">Agreement is reported as a count of drafts, not a
+    probability that the rule is correct.</div>
+  </div>
+</div>

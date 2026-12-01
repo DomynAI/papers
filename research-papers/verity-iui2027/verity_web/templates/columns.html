@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% import '_partials/dossier.html' as dos %}
+{% block title %}VERITY — {{ column }}{% endblock %}
+
+{% block body %}
+<div class="frame" style="height:auto;min-height:900px">
+  {% include '_partials/frame_header.html' %}
+
+  <div class="frame__body">
+    <div class="analytics">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:26px;flex-wrap:wrap">
+        <div style="display:flex;flex-direction:column;gap:7px">
+          <div class="eyebrow">Column dossier</div>
+          <h2 class="lane-heading" style="font-family:var(--mono);font-size:23px">{{ column }}</h2>
+          <p class="lane-policy">Everything the pipeline recorded about this column, stage by stage.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a class="btn" href="{{ url_for('symbolic_screen', run_id=run_id) }}">Symbolic analytics</a>
+          <a class="btn" href="{{ url_for('neuro_screen', run_id=run_id) }}">Neuro analytics</a>
+        </div>
+      </div>
+
+      {% if columns %}
+        <div class="dossier__cols">
+          {% for c in columns %}
+            <a class="btn {{ 'btn--primary' if c == column }}"
+               href="{{ url_for('columns_screen', run_id=run_id, column=c) }}">{{ c }}</a>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {{ dos.dossier(run_id, d) }}
+    </div>
+  </div>
+</div>
+{% endblock %}
